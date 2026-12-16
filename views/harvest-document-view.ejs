@@ -139,6 +139,15 @@
             display: inline-block;
         }
 
+        .save-pill {
+            font-size: 0.74rem;
+            color: #5a6268;
+            background: #fff3cd;
+            border-radius: 999px;
+            padding: 2px 8px;
+            display: inline-block;
+        }
+
         .line-row-focus {
             outline: 2px solid #1f6f4a;
             outline-offset: -2px;
@@ -235,6 +244,10 @@
             <div class="d-flex gap-2">
                 <a class="btn btn-outline-secondary" href="/harvest/dashboard">Back to Dashboard</a>
                 <a class="btn btn-outline-success" href="#confirmed-catalog">Compare with Confirmed Catalog</a>
+                <button class="btn btn-outline-warning" type="button" id="reparseDocBtn"
+                    data-reparse-id="<%= doc._id %>">
+                    Re-parse Document
+                </button>
                 <% if (nextDocWithUnconfirmed && nextDocWithUnconfirmed.documentId) { %>
                     <button class="btn btn-outline-success" type="button" id="goToNextDocumentButton"
                         data-next-document-id="<%= nextDocWithUnconfirmed.documentId %>">
@@ -366,8 +379,12 @@
                                     data-resize-reset="lineItems">Reset</button>
                             </div>
                         </div>
-                        <button class="btn btn-outline-secondary btn-sm" type="button"
-                            data-toggle-target="section-line-items">Hide</button>
+                        <div class="d-flex align-items-center gap-2">
+                            <button class="btn btn-success btn-sm" type="button" id="confirmAllBtn">Confirm All</button>
+                            <button class="btn btn-info btn-sm" type="button" id="addLineItemBtn">+ Add Line Item</button>
+                            <button class="btn btn-outline-secondary btn-sm" type="button"
+                                data-toggle-target="section-line-items">Hide</button>
+                        </div>
                     </div>
                     <div class="section-body" id="section-line-items">
                         <% if (!doc.extracted || !doc.extracted.lineItems || doc.extracted.lineItems.length===0) { %>
@@ -415,35 +432,52 @@
                                                                 value="<%= item.description || '' %>">
                                                         </td>
                                                         <td class="text-end">
-                                                            <%= item.quantity !==null && item.quantity !==undefined ?
-                                                                item.quantity : '-' %>
+                                                            <input class="form-control form-control-sm mono line-input"
+                                                                data-field="quantity" data-line-index="<%= idx %>"
+                                                                type="number" step="0.01"
+                                                                value="<%= item.quantity !== null && item.quantity !== undefined ? item.quantity : '' %>">
                                                         </td>
                                                         <td class="text-end">
-                                                            <%= item.quantityReceived !==null && item.quantityReceived
-                                                                !==undefined ? item.quantityReceived : '-' %>
+                                                            <input class="form-control form-control-sm mono line-input"
+                                                                data-field="quantityReceived" data-line-index="<%= idx %>"
+                                                                type="number" step="0.01"
+                                                                value="<%= item.quantityReceived !== null && item.quantityReceived !== undefined ? item.quantityReceived : '' %>"
                                                         </td>
                                                         <td>
-                                                            <%= item.qtyUom || '-' %>
+                                                            <input class="form-control form-control-sm line-input"
+                                                                data-field="qtyUom" data-line-index="<%= idx %>"
+                                                                value="<%= item.qtyUom || '' %>">
                                                         </td>
                                                         <td class="text-end">
-                                                            <%= item.retailPrice !==null && item.retailPrice
-                                                                !==undefined ? item.retailPrice : '-' %>
+                                                            <input class="form-control form-control-sm mono line-input"
+                                                                data-field="retailPrice" data-line-index="<%= idx %>"
+                                                                type="number" step="0.01"
+                                                                value="<%= item.retailPrice !== null && item.retailPrice !== undefined ? Number(item.retailPrice).toFixed(2) : '' %>">
                                                         </td>
                                                         <td class="text-end">
-                                                            <%= item.unitPrice !==null && item.unitPrice !==undefined ?
-                                                                item.unitPrice : '-' %>
+                                                            <input class="form-control form-control-sm mono line-input"
+                                                                data-field="unitPrice" data-line-index="<%= idx %>"
+                                                                type="number" step="0.01"
+                                                                value="<%= item.unitPrice !== null && item.unitPrice !== undefined ? Number(item.unitPrice).toFixed(2) : '' %>">
                                                         </td>
                                                         <td class="text-end">
-                                                            <%= item.amount !==null && item.amount !==undefined ?
-                                                                item.amount : '-' %>
+                                                            <input class="form-control form-control-sm mono line-input"
+                                                                data-field="amount" data-line-index="<%= idx %>"
+                                                                type="number" step="0.01"
+                                                                value="<%= item.amount !== null && item.amount !== undefined ? Number(item.amount).toFixed(2) : '' %>">
                                                         </td>
                                                         <td>
                                                             <div class="d-flex align-items-center gap-2">
+                                                                <button class="btn btn-outline-primary btn-sm"
+                                                                    type="button"
+                                                                    data-save-line="<%= idx %>">Save</button>
                                                                 <button class="btn btn-outline-success btn-sm"
                                                                     type="button"
                                                                     data-confirm-line="<%= idx %>">Confirm</button>
                                                                 <% if (item.isConfirmedProduct) { %>
                                                                     <span class="confirm-pill">Confirmed</span>
+                                                                    <% } else if (item.isSavedProduct) { %>
+                                                                    <span class="save-pill">Saved</span>
                                                                     <% } %>
                                                             </div>
                                                         </td>
@@ -772,7 +806,7 @@
 
     <script>
         const documentId = '<%= doc._id %>';
-        const serverAutoJumpEnabled = <% - (typeof savedAutoJumpEnabled === 'undefined' || savedAutoJumpEnabled === null) ? 'null' : JSON.stringify(savedAutoJumpEnabled) %>;
+        const serverAutoJumpEnabled = <%= (typeof savedAutoJumpEnabled === 'undefined' || savedAutoJumpEnabled === null) ? 'null' : JSON.stringify(savedAutoJumpEnabled) %>;
         const sectionStateKey = `harvest:section-state:${documentId}`;
         const pdfZoomKey = `harvest:pdf-zoom:${documentId}`;
         const scrollYKey = `harvest:scroll-y:${documentId}`;
@@ -916,7 +950,7 @@
 
         const jumpNextUnconfirmedToggleButton = document.getElementById('jumpNextUnconfirmedToggleButton');
         const goToNextDocumentButton = document.getElementById('goToNextDocumentButton');
-        const nextDocFromServer = <% - JSON.stringify(nextDocWithUnconfirmed || null) %>;
+        const nextDocFromServer = <%- JSON.stringify(nextDocWithUnconfirmed || null) %>;
 
         function isAutoJumpEnabled() {
             const stored = localStorage.getItem(jumpAutoEnabledKey);
@@ -1161,20 +1195,34 @@
             }
         }
 
+        // Initialize confirm button handlers
         document.querySelectorAll('[data-confirm-line]').forEach((button) => {
             button.addEventListener('click', async () => {
                 const lineIndex = Number(button.getAttribute('data-confirm-line'));
                 if (!Number.isInteger(lineIndex)) return;
 
+                // Read ALL editable fields from the line item
                 const skuInput = document.querySelector(`[data-field="sku"][data-line-index="${lineIndex}"]`);
                 const upcInput = document.querySelector(`[data-field="upc"][data-line-index="${lineIndex}"]`);
                 const descInput = document.querySelector(`[data-field="description"][data-line-index="${lineIndex}"]`);
+                const quantityInput = document.querySelector(`[data-field="quantity"][data-line-index="${lineIndex}"]`);
+                const quantityReceivedInput = document.querySelector(`[data-field="quantityReceived"][data-line-index="${lineIndex}"]`);
+                const qtyUomInput = document.querySelector(`[data-field="qtyUom"][data-line-index="${lineIndex}"]`);
+                const retailPriceInput = document.querySelector(`[data-field="retailPrice"][data-line-index="${lineIndex}"]`);
+                const unitPriceInput = document.querySelector(`[data-field="unitPrice"][data-line-index="${lineIndex}"]`);
+                const amountInput = document.querySelector(`[data-field="amount"][data-line-index="${lineIndex}"]`);
 
                 const payload = {
                     lineIndex,
                     sku: skuInput ? skuInput.value : '',
                     upc: upcInput ? upcInput.value : '',
-                    description: descInput ? descInput.value : ''
+                    description: descInput ? descInput.value : '',
+                    quantity: quantityInput && quantityInput.value ? Number(quantityInput.value) : null,
+                    quantityReceived: quantityReceivedInput && quantityReceivedInput.value ? Number(quantityReceivedInput.value) : null,
+                    qtyUom: qtyUomInput ? qtyUomInput.value : '',
+                    retailPrice: retailPriceInput && retailPriceInput.value ? Number(retailPriceInput.value) : null,
+                    unitPrice: unitPriceInput && unitPriceInput.value ? Number(unitPriceInput.value) : null,
+                    amount: amountInput && amountInput.value ? Number(amountInput.value) : null
                 };
 
                 const previousText = button.textContent;
@@ -1236,12 +1284,279 @@
 
                     window.location.reload();
                 } catch (error) {
-                    alert(error.message);
+                    alert('Error: ' + error.message);
                     button.disabled = false;
                     button.textContent = previousText;
                 }
             });
         });
+
+        // Initialize save button handlers (temporary save without confirm)
+        document.querySelectorAll('[data-save-line]').forEach((button) => {
+            button.addEventListener('click', async () => {
+                const lineIndex = Number(button.getAttribute('data-save-line'));
+                if (!Number.isInteger(lineIndex)) return;
+
+                // Read ALL editable fields from the line item
+                const skuInput = document.querySelector(`[data-field="sku"][data-line-index="${lineIndex}"]`);
+                const upcInput = document.querySelector(`[data-field="upc"][data-line-index="${lineIndex}"]`);
+                const descInput = document.querySelector(`[data-field="description"][data-line-index="${lineIndex}"]`);
+                const quantityInput = document.querySelector(`[data-field="quantity"][data-line-index="${lineIndex}"]`);
+                const quantityReceivedInput = document.querySelector(`[data-field="quantityReceived"][data-line-index="${lineIndex}"]`);
+                const qtyUomInput = document.querySelector(`[data-field="qtyUom"][data-line-index="${lineIndex}"]`);
+                const retailPriceInput = document.querySelector(`[data-field="retailPrice"][data-line-index="${lineIndex}"]`);
+                const unitPriceInput = document.querySelector(`[data-field="unitPrice"][data-line-index="${lineIndex}"]`);
+                const amountInput = document.querySelector(`[data-field="amount"][data-line-index="${lineIndex}"]`);
+
+                const payload = {
+                    lineIndex,
+                    sku: skuInput ? skuInput.value : '',
+                    upc: upcInput ? upcInput.value : '',
+                    description: descInput ? descInput.value : '',
+                    quantity: quantityInput && quantityInput.value ? Number(quantityInput.value) : null,
+                    quantityReceived: quantityReceivedInput && quantityReceivedInput.value ? Number(quantityReceivedInput.value) : null,
+                    qtyUom: qtyUomInput ? qtyUomInput.value : '',
+                    retailPrice: retailPriceInput && retailPriceInput.value ? Number(retailPriceInput.value) : null,
+                    unitPrice: unitPriceInput && unitPriceInput.value ? Number(unitPriceInput.value) : null,
+                    amount: amountInput && amountInput.value ? Number(amountInput.value) : null
+                };
+
+                const previousText = button.textContent;
+                button.disabled = true;
+                button.textContent = 'Saving...';
+
+                try {
+                    if (lineItemsScrollPanel) {
+                        sessionStorage.setItem(lineItemsScrollKey, String(lineItemsScrollPanel.scrollTop || 0));
+                    }
+                    if (pdfScrollPanel) {
+                        sessionStorage.setItem(pdfPanelScrollKey, String(pdfScrollPanel.scrollTop || 0));
+                    }
+                    const response = await fetch(`/harvest/document/${encodeURIComponent(documentId)}/save-product`, {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'Accept': 'application/json',
+                            'X-Requested-With': 'XMLHttpRequest'
+                        },
+                        body: JSON.stringify(payload)
+                    });
+
+                    const contentType = (response.headers.get('content-type') || '').toLowerCase();
+                    if (!contentType.includes('application/json')) {
+                        throw new Error('Unexpected server response while saving.');
+                    }
+
+                    const result = await response.json();
+                    if (!response.ok || !result.success) {
+                        throw new Error(result.error || 'Failed to save product.');
+                    }
+
+                    // Restore scroll positions and update button
+                    if (lineItemsScrollPanel) {
+                        const savedScroll = sessionStorage.getItem(lineItemsScrollKey);
+                        if (savedScroll) lineItemsScrollPanel.scrollTop = Number(savedScroll);
+                    }
+                    if (pdfScrollPanel) {
+                        const savedScroll = sessionStorage.getItem(pdfPanelScrollKey);
+                        if (savedScroll) pdfScrollPanel.scrollTop = Number(savedScroll);
+                    }
+
+                    button.textContent = previousText;
+                    button.disabled = false;
+                } catch (error) {
+                    alert('Error: ' + error.message);
+                    button.disabled = false;
+                    button.textContent = previousText;
+                }
+            });
+        });
+
+        // Initialize Confirm All button handler
+        const confirmAllBtn = document.querySelector('#confirmAllBtn');
+        if (confirmAllBtn) {
+            confirmAllBtn.addEventListener('click', async () => {
+                const unconfirmedRows = Array.from(document.querySelectorAll('[data-line-row]'))
+                    .filter(row => row.getAttribute('data-is-confirmed') !== 'true');
+
+                if (unconfirmedRows.length === 0) {
+                    alert('All line items are already confirmed!');
+                    return;
+                }
+
+                const confirmed = window.confirm(`Confirm all ${unconfirmedRows.length} unconfirmed line items?`);
+                if (!confirmed) return;
+
+                confirmAllBtn.disabled = true;
+                confirmAllBtn.textContent = 'Confirming All...';
+
+                let successCount = 0;
+                let failureCount = 0;
+
+                for (const row of unconfirmedRows) {
+                    const lineIndex = Number(row.getAttribute('data-line-row'));
+                    if (!Number.isInteger(lineIndex)) continue;
+
+                    // Get fields for this line
+                    const skuInput = row.querySelector(`[data-field="sku"]`);
+                    const upcInput = row.querySelector(`[data-field="upc"]`);
+                    const descInput = row.querySelector(`[data-field="description"]`);
+                    const quantityInput = row.querySelector(`[data-field="quantity"]`);
+                    const quantityReceivedInput = row.querySelector(`[data-field="quantityReceived"]`);
+                    const qtyUomInput = row.querySelector(`[data-field="qtyUom"]`);
+                    const retailPriceInput = row.querySelector(`[data-field="retailPrice"]`);
+                    const unitPriceInput = row.querySelector(`[data-field="unitPrice"]`);
+                    const amountInput = row.querySelector(`[data-field="amount"]`);
+
+                    const payload = {
+                        lineIndex,
+                        sku: skuInput ? skuInput.value : '',
+                        upc: upcInput ? upcInput.value : '',
+                        description: descInput ? descInput.value : '',
+                        quantity: quantityInput && quantityInput.value ? Number(quantityInput.value) : null,
+                        quantityReceived: quantityReceivedInput && quantityReceivedInput.value ? Number(quantityReceivedInput.value) : null,
+                        qtyUom: qtyUomInput ? qtyUomInput.value : '',
+                        retailPrice: retailPriceInput && retailPriceInput.value ? Number(retailPriceInput.value) : null,
+                        unitPrice: unitPriceInput && unitPriceInput.value ? Number(unitPriceInput.value) : null,
+                        amount: amountInput && amountInput.value ? Number(amountInput.value) : null
+                    };
+
+                    try {
+                        const response = await fetch(`/harvest/document/${encodeURIComponent(documentId)}/confirm-product`, {
+                            method: 'POST',
+                            headers: {
+                                'Content-Type': 'application/json',
+                                'Accept': 'application/json',
+                                'X-Requested-With': 'XMLHttpRequest'
+                            },
+                            body: JSON.stringify(payload)
+                        });
+
+                        if (response.ok) {
+                            const result = await response.json();
+                            if (result.success) {
+                                successCount++;
+                            } else {
+                                failureCount++;
+                            }
+                        } else {
+                            failureCount++;
+                        }
+                    } catch (error) {
+                        failureCount++;
+                    }
+                }
+
+                confirmAllBtn.disabled = false;
+                confirmAllBtn.textContent = 'Confirm All Unconfirmed';
+                alert(`Confirmed ${successCount} items. ${failureCount > 0 ? `${failureCount} items failed.` : ''}`);
+                
+                window.location.reload();
+            });
+        }
+
+        // Initialize Re-parse button handler
+        const reparseBtn = document.querySelector('#reparseDocBtn');
+        if (reparseBtn) {
+            reparseBtn.addEventListener('click', async () => {
+                const documentId = reparseBtn.getAttribute('data-reparse-id');
+                if (!documentId) return;
+
+                const previousText = reparseBtn.textContent;
+                reparseBtn.disabled = true;
+                reparseBtn.textContent = 'Re-parsing...';
+
+                try {
+                    const response = await fetch(`/harvest/document/${encodeURIComponent(documentId)}/reparse`, {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'Accept': 'application/json',
+                            'X-Requested-With': 'XMLHttpRequest'
+                        }
+                    });
+
+                    const contentType = (response.headers.get('content-type') || '').toLowerCase();
+                    let result;
+
+                    if (contentType.includes('application/json')) {
+                        result = await response.json();
+                    } else {
+                        const text = await response.text();
+                        if (response.status === 401 || text.includes('Login - Purchase Order System')) {
+                            throw new Error('Your session expired. Please sign in again, then re-parse.');
+                        }
+                        throw new Error('Unexpected server response while re-parsing document.');
+                    }
+
+                    if (!response.ok || !result.success) {
+                        throw new Error(result.error || 'Failed to re-parse document');
+                    }
+
+                    // Show results before reloading
+                    const extracted = result.extracted || {};
+                    const dataQuality = extracted.dataQuality || {};
+                    const alertMsg = `Re-parse complete!\n\n` +
+                        `PO: ${extracted.poNumber || 'N/A'}\n` +
+                        `Ack: ${extracted.acknowledgementNumber || 'N/A'}\n` +
+                        `Line Items: ${extracted.lineItemCount}\n\n` +
+                        `Data Quality:\n` +
+                        `✓ Qty Ordered: ${dataQuality.itemsWithQtyOrdered}/${extracted.lineItemCount}\n` +
+                        `✓ Qty Received: ${dataQuality.itemsWithQtyReceived}/${extracted.lineItemCount}\n` +
+                        `✓ Extended Amt: ${dataQuality.itemsWithAmount}/${extracted.lineItemCount}\n` +
+                        `✓ Unit Price: ${dataQuality.itemsWithPrice}/${extracted.lineItemCount}`;
+
+                    alert(alertMsg);
+                    window.location.reload();
+                } catch (error) {
+                    alert(error.message);
+                    reparseBtn.disabled = false;
+                    reparseBtn.textContent = previousText;
+                }
+            });
+        }
+
+        // Initialize Add Line Item button handler
+        const addLineItemBtn = document.querySelector('#addLineItemBtn');
+        if (addLineItemBtn) {
+            addLineItemBtn.addEventListener('click', async () => {
+                const lineNumber = prompt('Enter the line item number to add:');
+                if (!lineNumber || lineNumber.trim() === '') return;
+
+                const trimmedLineNumber = lineNumber.trim();
+                
+                try {
+                    addLineItemBtn.disabled = true;
+                    addLineItemBtn.textContent = 'Adding...';
+
+                    const response = await fetch(`/harvest/document/${encodeURIComponent(documentId)}/add-line-item`, {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'Accept': 'application/json',
+                            'X-Requested-With': 'XMLHttpRequest'
+                        },
+                        body: JSON.stringify({ lineNumber: trimmedLineNumber })
+                    });
+
+                    const contentType = (response.headers.get('content-type') || '').toLowerCase();
+                    if (!contentType.includes('application/json')) {
+                        throw new Error('Unexpected server response while adding line item.');
+                    }
+
+                    const result = await response.json();
+                    if (!response.ok || !result.success) {
+                        throw new Error(result.error || 'Failed to add line item.');
+                    }
+
+                    window.location.reload();
+                } catch (error) {
+                    alert('Error: ' + error.message);
+                    addLineItemBtn.disabled = false;
+                    addLineItemBtn.textContent = '+ Add Line Item';
+                }
+            });
+        }
     </script>
 </body>
 

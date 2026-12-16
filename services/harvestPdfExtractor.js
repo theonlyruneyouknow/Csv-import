@@ -273,9 +273,26 @@ function extractExtendedAmounts(text) {
 
     console.log(`[PDF Extractor] Found Printed line: ${printedMatch[0]}`);
 
-    // Find the position after the last "Printed:" line
-    const lastPrintedIndex = text.lastIndexOf(printedMatch[0]);
-    const afterPrinted = text.substring(lastPrintedIndex + printedMatch[0].length);
+    // Find the position after the FIRST "Printed:" line (not the last, as that might be page 2)
+    // We need the section that has actual line item extended amounts, not totals
+    let printedIndex = text.indexOf(printedMatch[0]);
+    
+    // Find all "Printed:" positions and use the first one that has valid amounts
+    let validPrintedIndex = -1;
+    let allPrintedIndexes = [];
+    let searchStart = 0;
+    while ((searchStart = text.indexOf(printedMatch[0], searchStart)) !== -1) {
+        allPrintedIndexes.push(searchStart);
+        searchStart += printedMatch[0].length;
+    }
+    
+    console.log(`[PDF Extractor] Found ${allPrintedIndexes.length} "Printed:" lines at positions: ${allPrintedIndexes.join(', ')}`);
+    
+    // Use the FIRST "Printed:" that's followed by actual amounts (not just totals)
+    // The line item amounts typically appear right after "Printed:" with minimal header lines
+    validPrintedIndex = allPrintedIndexes[0]; // Use first one by default
+    
+    const afterPrinted = text.substring(validPrintedIndex + printedMatch[0].length);
 
     // Split into lines
     const lines = afterPrinted.split(/[\r\n]+/);

@@ -13,6 +13,7 @@ const harvestLineItemSchema = new mongoose.Schema({
     amount: { type: Number, default: null },
     shipDate: { type: Date, default: null },
     isConfirmedProduct: { type: Boolean, default: false },
+    isSavedProduct: { type: Boolean, default: false },
     productReferenceId: {
         type: mongoose.Schema.Types.ObjectId,
         ref: 'HarvestProductReference',

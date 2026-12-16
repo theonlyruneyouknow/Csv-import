@@ -870,6 +870,10 @@ router.get('/document/:id/debug-extracted', async (req, res) => {
                 retailPrice: item.retailPrice,
                 unitPrice: item.unitPrice,
                 amount: item.amount,
+                isConfirmedProduct: item.isConfirmedProduct || false,
+                productReferenceId: item.productReferenceId || null,
+                confirmedBy: item.confirmedBy || '',
+                confirmedAt: item.confirmedAt || null,
                 _metadata: item._metadata
             }))
         });
@@ -925,82 +929,50 @@ router.post('/document/:id/confirm-product', async (req, res) => {
             ? doc.extracted.lineItems
             : [];
 
+        console.log(`[Confirm] Document ${req.params.id}, Line ${lineIndex}`);
+
         if (!Number.isInteger(lineIndex) || lineIndex < 0 || lineIndex >= lineItems.length) {
             return res.status(400).json({ success: false, error: 'Invalid line item index.' });
         }
 
-        const sku = String(req.body.sku || '').trim();
-        const upc = normalizeUpc(req.body.upc || '');
-        const description = String(req.body.description || '').trim();
+        const current = lineItems[lineIndex] || {};
+        
+        // Convert Mongoose Document to plain object if needed
+        const currentData = current.toObject ? current.toObject() : current;
+        
+        console.log(`[Confirm] CURRENT LINE ITEM BEFORE UPDATE:`, JSON.stringify(currentData, null, 2));
 
-        if (!sku && !upc && !description) {
-            return res.status(400).json({ success: false, error: 'Provide at least one of SKU, UPC, or description.' });
-        }
-
-        const vendorName = (doc.extracted && doc.extracted.vendor) ? doc.extracted.vendor : '';
-        const vendorKey = getVendorKey(doc.extracted || {});
-        const skuKey = normalizeSku(sku);
-        const descriptionKey = normalizeText(description);
-
-        const referenceQuery = {
-            vendorKey,
-            $or: []
-        };
-
-        if (upc) referenceQuery.$or.push({ upcKey: upc });
-        if (skuKey) referenceQuery.$or.push({ skuKey });
-        if (descriptionKey) referenceQuery.$or.push({ descriptionKey });
-
-        if (referenceQuery.$or.length === 0) {
-            return res.status(400).json({ success: false, error: 'Could not derive reference key.' });
-        }
-
-        let ref = await HarvestProductReference.findOne(referenceQuery);
         const username = req.user ? req.user.username : 'Unknown User';
 
-        if (!ref) {
-            ref = new HarvestProductReference({
-                vendorName,
-                vendorKey,
-                sku,
-                skuKey,
-                upc,
-                upcKey: upc,
-                description,
-                descriptionKey,
-                createdBy: username,
-                lastConfirmedBy: username,
-                lastConfirmedAt: new Date(),
-                confirmCount: 1
-            });
-        } else {
-            ref.vendorName = vendorName || ref.vendorName;
-            ref.sku = sku || ref.sku;
-            ref.skuKey = skuKey || ref.skuKey;
-            ref.upc = upc || ref.upc;
-            ref.upcKey = upc || ref.upcKey;
-            ref.description = description || ref.description;
-            ref.descriptionKey = descriptionKey || ref.descriptionKey;
-            ref.confirmCount = Number(ref.confirmCount || 0) + 1;
-            ref.lastConfirmedBy = username;
-            ref.lastConfirmedAt = new Date();
-        }
-
-        await ref.save();
-
-        const current = lineItems[lineIndex] || {};
-        lineItems[lineIndex] = {
-            ...current,
-            sku: sku || current.sku || '',
-            upc: upc || current.upc || '',
-            description: description || current.description || '',
+        // Merge user-edited values with existing data
+        // If user provided a value, use it; otherwise keep the existing value
+        const updatedLineItem = {
+            ...currentData,  // Spread the existing data
+            // Override with user-provided values
+            // If field was provided: use its value (null means explicitly clear)
+            // If field was not provided: keep existing value
+            sku: req.body.sku !== undefined ? String(req.body.sku || '').trim() : currentData.sku,
+            upc: req.body.upc !== undefined ? normalizeUpc(req.body.upc || '') : currentData.upc,
+            description: req.body.description !== undefined ? String(req.body.description || '').trim() : currentData.description,
+            quantity: req.body.quantity !== undefined ? (req.body.quantity === null ? null : Number(req.body.quantity)) : currentData.quantity,
+            quantityReceived: req.body.quantityReceived !== undefined ? (req.body.quantityReceived === null ? null : Number(req.body.quantityReceived)) : currentData.quantityReceived,
+            qtyUom: req.body.qtyUom !== undefined ? String(req.body.qtyUom || '').trim() : currentData.qtyUom,
+            retailPrice: req.body.retailPrice !== undefined ? (req.body.retailPrice === null ? null : Number(req.body.retailPrice)) : currentData.retailPrice,
+            unitPrice: req.body.unitPrice !== undefined ? (req.body.unitPrice === null ? null : Number(req.body.unitPrice)) : currentData.unitPrice,
+            amount: req.body.amount !== undefined ? (req.body.amount === null ? null : Number(req.body.amount)) : currentData.amount,
+            // Add confirmation flags
             isConfirmedProduct: true,
-            productReferenceId: ref._id,
             confirmedBy: username,
             confirmedAt: new Date()
         };
-
+        
+        console.log(`[Confirm] UPDATED LINE ITEM:`, JSON.stringify(updatedLineItem, null, 2));
+        
+        lineItems[lineIndex] = updatedLineItem;
         doc.extracted.lineItems = lineItems;
+
+        console.log(`[Confirm] LINE ITEMS ARRAY LENGTH:`, lineItems.length);
+        console.log(`[Confirm] Line item ${lineIndex} after array update:`, JSON.stringify(lineItems[lineIndex], null, 2));
 
         const matchSummary = await buildMatchSummary(doc.extracted);
         const linkage = await buildEntityLinksAndLineItemMatches(doc.extracted, matchSummary);
@@ -1010,15 +982,162 @@ router.post('/document/:id/confirm-product', async (req, res) => {
         doc.status = matchSummary.purchaseOrderId ? 'processed' : 'needs_review';
 
         await doc.save();
+        console.log(`[Confirm] Document saved to database`);
+
+        // Verify the save by re-fetching
+        const verifyDoc = await HarvestIntakeDocument.findById(req.params.id);
+        const verifyItem = verifyDoc.extracted.lineItems[lineIndex];
+        console.log(`[Confirm] VERIFICATION AFTER DATABASE SAVE - Line ${lineIndex}:`, JSON.stringify(verifyItem, null, 2));
 
         return res.json({
             success: true,
-            message: 'Product confirmation saved.',
-            referenceId: ref._id,
+            message: 'Line item marked as confirmed.',
             lineIndex
         });
     } catch (error) {
         console.error('Harvest confirm-product error:', error);
+        return res.status(500).json({ success: false, error: error.message });
+    }
+});
+
+// Temporary save endpoint (saves without confirming)
+router.post('/document/:id/save-product', async (req, res) => {
+    try {
+        const doc = await HarvestIntakeDocument.findById(req.params.id);
+        if (!doc) {
+            return res.status(404).json({ success: false, error: 'Harvest document not found' });
+        }
+
+        const lineIndex = Number(req.body.lineIndex);
+        const lineItems = doc.extracted && Array.isArray(doc.extracted.lineItems)
+            ? doc.extracted.lineItems
+            : [];
+
+        console.log(`[Save] Document ${req.params.id}, Line ${lineIndex}`);
+
+        if (!Number.isInteger(lineIndex) || lineIndex < 0 || lineIndex >= lineItems.length) {
+            return res.status(400).json({ success: false, error: 'Invalid line item index.' });
+        }
+
+        const current = lineItems[lineIndex] || {};
+        
+        // Convert Mongoose Document to plain object if needed
+        const currentData = current.toObject ? current.toObject() : current;
+        
+        console.log(`[Save] CURRENT LINE ITEM BEFORE UPDATE:`, JSON.stringify(currentData, null, 2));
+
+        // Merge user-edited values with existing data (WITHOUT marking as confirmed)
+        const updatedLineItem = {
+            ...currentData,
+            sku: req.body.sku !== undefined ? String(req.body.sku || '').trim() : currentData.sku,
+            upc: req.body.upc !== undefined ? normalizeUpc(req.body.upc || '') : currentData.upc,
+            description: req.body.description !== undefined ? String(req.body.description || '').trim() : currentData.description,
+            quantity: req.body.quantity !== undefined ? (req.body.quantity === null ? null : Number(req.body.quantity)) : currentData.quantity,
+            quantityReceived: req.body.quantityReceived !== undefined ? (req.body.quantityReceived === null ? null : Number(req.body.quantityReceived)) : currentData.quantityReceived,
+            qtyUom: req.body.qtyUom !== undefined ? String(req.body.qtyUom || '').trim() : currentData.qtyUom,
+            retailPrice: req.body.retailPrice !== undefined ? (req.body.retailPrice === null ? null : Number(req.body.retailPrice)) : currentData.retailPrice,
+            unitPrice: req.body.unitPrice !== undefined ? (req.body.unitPrice === null ? null : Number(req.body.unitPrice)) : currentData.unitPrice,
+            amount: req.body.amount !== undefined ? (req.body.amount === null ? null : Number(req.body.amount)) : currentData.amount,
+            // Mark as temporarily saved but NOT confirmed
+            isSavedProduct: true
+            // Note: Do NOT set isConfirmedProduct here
+        };
+        
+        console.log(`[Save] UPDATED LINE ITEM:`, JSON.stringify(updatedLineItem, null, 2));
+        
+        lineItems[lineIndex] = updatedLineItem;
+        doc.extracted.lineItems = lineItems;
+
+        await doc.save();
+        console.log(`[Save] Document saved to database`);
+
+        return res.json({
+            success: true,
+            message: 'Line item temporarily saved.',
+            lineIndex
+        });
+    } catch (error) {
+        console.error('Harvest save-product error:', error);
+        return res.status(500).json({ success: false, error: error.message });
+    }
+});
+
+// Add new line item endpoint
+router.post('/document/:id/add-line-item', async (req, res) => {
+    try {
+        const doc = await HarvestIntakeDocument.findById(req.params.id);
+        if (!doc) {
+            return res.status(404).json({ success: false, error: 'Harvest document not found' });
+        }
+
+        const lineNumber = req.body.lineNumber;
+        if (!lineNumber) {
+            return res.status(400).json({ success: false, error: 'Line number is required.' });
+        }
+
+        const lineItems = doc.extracted && Array.isArray(doc.extracted.lineItems)
+            ? doc.extracted.lineItems
+            : [];
+
+        // Check if line number already exists
+        const exists = lineItems.some(item => String(item.lineNumber) === String(lineNumber));
+        if (exists) {
+            return res.status(400).json({ success: false, error: `Line item ${lineNumber} already exists.` });
+        }
+
+        // Create new line item with the given line number
+        const newLineItem = {
+            lineNumber: isNaN(lineNumber) ? lineNumber : Number(lineNumber),
+            sku: '',
+            upc: '',
+            description: '',
+            quantity: null,
+            quantityReceived: null,
+            qtyUom: '',
+            retailPrice: null,
+            unitPrice: null,
+            amount: null,
+            shipDate: null,
+            isConfirmedProduct: false,
+            isSavedProduct: false,
+            productReferenceId: null,
+            confirmedBy: '',
+            confirmedAt: null
+        };
+
+        // Insert line item in correct numerical/sequential order
+        let inserted = false;
+        for (let i = 0; i < lineItems.length; i++) {
+            const currentLineNum = lineItems[i].lineNumber;
+            const newLineNum = newLineItem.lineNumber;
+            
+            // Convert to numbers if possible for proper comparison
+            const currentVal = isNaN(currentLineNum) ? currentLineNum : Number(currentLineNum);
+            const newVal = isNaN(newLineNum) ? newLineNum : Number(newLineNum);
+            
+            if (newVal < currentVal) {
+                lineItems.splice(i, 0, newLineItem);
+                inserted = true;
+                break;
+            }
+        }
+
+        // If not inserted yet, add to end
+        if (!inserted) {
+            lineItems.push(newLineItem);
+        }
+
+        doc.extracted.lineItems = lineItems;
+        await doc.save();
+        
+        console.log(`[Add-LineItem] Added line ${lineNumber} to document ${req.params.id}`);
+
+        return res.json({
+            success: true,
+            message: `Line item ${lineNumber} added successfully.`
+        });
+    } catch (error) {
+        console.error('Harvest add-line-item error:', error);
         return res.status(500).json({ success: false, error: error.message });
     }
 });
