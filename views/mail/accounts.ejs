@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title><%= title %></title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" rel="stylesheet">
+    <style>
+        body { background: #f3f2f1; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+        .topbar { background: #0f6cbd; color: #fff; padding: 12px 20px; display: flex; align-items: center; gap: 12px; }
+        .topbar a { color: #fff; text-decoration: none; }
+        .cardx { background: #fff; border: 1px solid #e1dfdd; border-radius: 8px; padding: 20px; margin-bottom: 18px; }
+        .badge-type { font-size: .72rem; }
+        code { user-select: all; }
+    </style>
+</head>
+<body>
+    <div class="topbar">
+        <a href="/mail"><i class="fas fa-arrow-left"></i> Back to Mail</a>
+        <strong class="ms-3"><i class="fas fa-cog"></i> Mail accounts</strong>
+    </div>
+
+    <div class="container py-4" style="max-width: 880px;">
+        <% if (notice) { %><div class="alert alert-success"><%= notice %></div><% } %>
+        <% if (error) { %><div class="alert alert-danger"><%= error %></div><% } %>
+
+        <div class="cardx">
+            <h5>Connected accounts</h5>
+            <div id="accountList" class="mt-3"><div class="text-muted">Loading...</div></div>
+        </div>
+
+        <div class="cardx">
+            <h5><i class="fab fa-microsoft text-primary"></i> Sign in with Microsoft <span class="badge bg-success badge-type">Recommended</span></h5>
+            <p class="text-muted mb-2">Uses Microsoft Graph (OAuth). Works with Outlook.com, Microsoft 365 work/school accounts and enables folders, large attachments, contacts and calendar. No password is stored, and you can revoke access any time from your Microsoft account.</p>
+            <% if (graphConfigured) { %>
+                <a class="btn btn-primary" href="/mail/oauth/connect"><i class="fab fa-microsoft"></i> Connect a Microsoft account</a>
+            <% } else { %>
+                <div class="alert alert-warning">
+                    <strong>One-time setup needed.</strong> Register an app in the Azure portal, then add three values to <code>.env</code> and restart the server:
+                    <ol class="mb-2 mt-2">
+                        <li>Azure portal &rarr; Microsoft Entra ID &rarr; App registrations &rarr; New registration. Supported account types: <em>Accounts in any organizational directory and personal Microsoft accounts</em>.</li>
+                        <li>Redirect URI (type <em>Web</em>): <code><%= redirectUri %></code></li>
+                        <li>Certificates &amp; secrets &rarr; New client secret (copy the <em>Value</em>).</li>
+                        <li>API permissions &rarr; Microsoft Graph &rarr; Delegated: <code>Mail.ReadWrite</code>, <code>Mail.Send</code>, <code>Contacts.Read</code>, <code>Calendars.Read</code>, <code>User.Read</code>, <code>offline_access</code>.</li>
+                    </ol>
+<pre class="bg-light p-2 mb-1">MS_CLIENT_ID=&lt;Application (client) ID&gt;
+MS_CLIENT_SECRET=&lt;client secret value&gt;
+MS_REDIRECT_URI=<%= redirectUri %>
+# optional: MS_TENANT_ID=common  (or your tenant id for work/school only)
+# optional: MAIL_ENCRYPTION_KEY=&lt;long random string&gt;</pre>
+                    <small>Work/school tenants may require an admin to approve the permissions.</small>
+                </div>
+            <% } %>
+        </div>
+
+        <div class="cardx">
+            <h5><i class="fas fa-key"></i> Add with password (IMAP / SMTP)</h5>
+            <p class="text-muted">Use an <strong>app password</strong> where the provider requires one (Outlook.com, Gmail, Yahoo and iCloud all do when two-step verification is on). Most Microsoft 365 work/school accounts have basic password sign-in disabled; use the Microsoft button above for those.</p>
+            <form id="imapForm" class="row g-2">
+                <div class="col-md-4">
+                    <label class="form-label small">Provider</label>
+                    <select class="form-select" name="provider" id="provider">
+                        <option value="outlook">Outlook.com / Microsoft 365</option>
+                        <option value="gmail">Gmail</option>
+                        <option value="yahoo">Yahoo</option>
+                        <option value="icloud">iCloud</option>
+                        <option value="custom">Other (custom servers)</option>
+                    </select>
+                </div>
+                <div class="col-md-4"><label class="form-label small">Email address</label><input class="form-control" name="email" type="email" required></div>
+                <div class="col-md-4"><label class="form-label small">Password / app password</label><input class="form-control" name="password" type="password" autocomplete="new-password" required></div>
+                <div class="col-md-4"><label class="form-label small">Display name (optional)</label><input class="form-control" name="label"></div>
+                <div class="col-md-4"><label class="form-label small">Username (if not the email)</label><input class="form-control" name="username"></div>
+                <div class="col-12"><a href="#" id="advToggle" class="small">Server settings</a></div>
+                <div class="col-12" id="adv" style="display:none">
+                    <div class="row g-2">
+                        <div class="col-md-5"><label class="form-label small">IMAP server</label><input class="form-control" name="imapHost"></div>
+                        <div class="col-md-2"><label class="form-label small">Port</label><input class="form-control" name="imapPort" type="number"></div>
+                        <div class="col-md-5"><label class="form-label small">SMTP server</label><input class="form-control" name="smtpHost"></div>
+                        <div class="col-md-2"><label class="form-label small">SMTP port</label><input class="form-control" name="smtpPort" type="number"></div>
+                        <div class="col-md-5 d-flex align-items-end"><div class="form-check"><input class="form-check-input" type="checkbox" name="smtpSecure" id="smtpSecure"><label class="form-check-label small" for="smtpSecure">SMTP uses SSL (port 465). Leave off for STARTTLS (port 587).</label></div></div>
+                        <div class="col-md-5 d-flex align-items-end"><div class="form-check"><input class="form-check-input" type="checkbox" name="saveToSent" id="saveToSent"><label class="form-check-label small" for="saveToSent">Save a copy to the Sent folder (only if your server doesn't do it itself)</label></div></div>
+                    </div>
+                </div>
+                <div class="col-12"><div class="alert alert-danger py-2 mb-2" id="imapError" style="display:none"></div>
+                    <button class="btn btn-outline-primary" id="imapSubmit" type="submit"><i class="fas fa-plug"></i> Test &amp; add account</button></div>
+            </form>
+        </div>
+
+        <div class="cardx">
+            <h5><i class="fas fa-up-right-from-square"></i> Switching back to Outlook</h5>
+            <p class="mb-0 text-muted">Your mail stays on the server, so Outlook (desktop, web or mobile) always shows the same messages. Use <strong>Open in Outlook</strong> on any message, the <strong>Outlook</strong> button in the top bar, or <strong>Open in default mail app</strong> in the compose window.</p>
+        </div>
+    </div>
+
+    <!-- Signature modal -->
+    <div class="modal fade" id="sigModal" tabindex="-1"><div class="modal-dialog"><div class="modal-content">
+        <div class="modal-header"><h6 class="modal-title">Signature</h6><button class="btn-close" data-bs-dismiss="modal"></button></div>
+        <div class="modal-body"><div id="sigEditor" contenteditable="true" class="form-control" style="min-height:120px"></div><div class="form-text">Added to new messages and replies.</div></div>
+        <div class="modal-footer"><button class="btn btn-primary" id="sigSave">Save</button></div>
+    </div></div></div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+    (function () {
+        const PRESETS = <%- JSON.stringify(presets) %>;
+        const $ = s => document.querySelector(s);
+        const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+        const post = async (url, body) => {
+            const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body || {}) });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok) throw new Error(data.error || `Request failed (${res.status})`);
+            return data;
+        };
+        let accounts = [], sigId = null;
+        const sigModal = new bootstrap.Modal($('#sigModal'));
+
+        async function load() {
+            const res = await fetch('/mail/api/accounts');
+            accounts = (await res.json()).accounts;
+            $('#accountList').innerHTML = accounts.length ? accounts.map(a => `
+                <div class="d-flex align-items-center border rounded p-2 mb-2 gap-2 flex-wrap">
+                    <i class="${a.type === 'graph' ? 'fab fa-microsoft text-primary' : 'fas fa-server text-secondary'} fa-lg"></i>
+                    <div class="me-auto"><div><strong>${esc(a.label)}</strong> ${a.isDefault ? '<span class="badge bg-primary badge-type">Default</span>' : ''} <span class="badge bg-light text-dark border badge-type">${a.type === 'graph' ? 'Microsoft OAuth' : 'IMAP/SMTP'}</span></div>
+                    <div class="small text-muted">${esc(a.email)}</div></div>
+                    ${a.isDefault ? '' : `<button class="btn btn-sm btn-outline-secondary" data-default="${a.id}">Make default</button>`}
+                    <button class="btn btn-sm btn-outline-secondary" data-sig="${a.id}">Signature</button>
+                    ${a.type === 'graph' ? '<a class="btn btn-sm btn-outline-secondary" href="/mail/oauth/connect">Reconnect</a>' : ''}
+                    <button class="btn btn-sm btn-outline-danger" data-del="${a.id}">Remove</button>
+                </div>`).join('') : '<div class="text-muted">No accounts yet.</div>';
+            document.querySelectorAll('[data-default]').forEach(b => b.onclick = async () => { await post(`/mail/accounts/${b.dataset.default}/default`); load(); });
+            document.querySelectorAll('[data-del]').forEach(b => b.onclick = async () => { if (confirm('Remove this account from Mail? Your mailbox itself is not affected.')) { await post(`/mail/accounts/${b.dataset.del}/delete`); load(); } });
+            document.querySelectorAll('[data-sig]').forEach(b => b.onclick = () => { sigId = b.dataset.sig; $('#sigEditor').innerHTML = (accounts.find(a => a.id === sigId) || {}).signature || ''; sigModal.show(); });
+        }
+
+        $('#sigSave').onclick = async () => {
+            const html = $('#sigEditor').innerHTML.replace(/<script[\s\S]*?<\/script>/gi, '').replace(/ on\w+="[^"]*"/gi, '');
+            await post(`/mail/accounts/${sigId}/signature`, { signature: html });
+            sigModal.hide(); load();
+        };
+
+        function applyPreset() {
+            const p = PRESETS[$('#provider').value] || PRESETS.custom;
+            const f = $('#imapForm');
+            f.imapHost.value = p.imap.host || ''; f.imapPort.value = p.imap.port || '';
+            f.smtpHost.value = p.smtp.host || ''; f.smtpPort.value = p.smtp.port || '';
+            f.smtpSecure.checked = !!p.smtp.secure; f.saveToSent.checked = !!p.saveToSent;
+            if ($('#provider').value === 'custom') $('#adv').style.display = '';
+        }
+        $('#provider').onchange = applyPreset;
+        $('#advToggle').onclick = e => { e.preventDefault(); const a = $('#adv'); a.style.display = a.style.display === 'none' ? '' : 'none'; };
+        applyPreset();
+
+        $('#imapForm').onsubmit = async e => {
+            e.preventDefault();
+            const f = e.target, btn = $('#imapSubmit');
+            $('#imapError').style.display = 'none';
+            btn.disabled = true; btn.innerHTML = '<span class="spinner-border spinner-border-sm"></span> Testing connection...';
+            try {
+                await post('/mail/accounts/imap', {
+                    provider: f.provider.value, email: f.email.value, password: f.password.value, label: f.label.value, username: f.username.value,
+                    imapHost: f.imapHost.value, imapPort: f.imapPort.value, smtpHost: f.smtpHost.value, smtpPort: f.smtpPort.value,
+                    imapSecure: true, smtpSecure: f.smtpSecure.checked, saveToSent: f.saveToSent.checked
+                });
+                f.reset(); applyPreset(); load();
+            } catch (err) {
+                $('#imapError').textContent = err.message; $('#imapError').style.display = '';
+            } finally { btn.disabled = false; btn.innerHTML = '<i class="fas fa-plug"></i> Test &amp; add account'; }
+        };
+
+        load();
+    })();
+    </script>
+</body>
+</html>

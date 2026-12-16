@@ -18,6 +18,7 @@
             <a href="/hymns" class="nav-accordion-item <%= currentPage === 'hymns' ? 'active' : '' %>">🎵 Hymns</a>
             <a href="/grocery" class="nav-accordion-item <%= currentPage === 'grocery' ? 'active' : '' %>">🛒 Grocery</a>
             <a href="/greatestjoy" class="nav-accordion-item <%= currentPage === 'greatestjoy' ? 'active' : '' %>">📸 GreatestJoy</a>
+            <a href="/mail" class="nav-accordion-item <%= currentPage === 'mail' ? 'active' : '' %>">📧 Mail</a>
             <div class="nav-accordion-divider"></div>
             <a href="/modules" class="nav-accordion-item">⚡ All Modules</a>
         </div>
@@ -67,8 +68,8 @@
                 class="nav-accordion-item <%= currentPage === 'trouble-seed' ? 'active' : '' %>">⚠️ Trouble Seed</a>
             <a href="/purchase-orders/orphaned-line-items"
                 class="nav-accordion-item <%= currentPage === 'orphaned-items' ? 'active' : '' %>">🧹 Orphaned Items</a>
-            <a href="/email-client" class="nav-accordion-item <%= currentPage === 'email-client' ? 'active' : '' %>">📧
-                Email Client</a>
+            <a href="/mail" class="nav-accordion-item <%= currentPage === 'mail' ? 'active' : '' %>">📧
+                Mail</a>
 
             <% if (typeof user !=='undefined' && user && (user.role==='admin' || user.role==='manager' )) { %>
                 <div class="nav-accordion-divider"></div>

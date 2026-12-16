@@ -158,7 +158,7 @@ const userSchema = new mongoose.Schema({
         default: [
             'po', 'vendors', 'seeds', 'wildwest',
             'food', 'household', 'story', 'medicine',
-            'bulletin', 'hymns', 'grocery', 'photos'
+            'bulletin', 'hymns', 'grocery', 'photos', 'mail'
         ]
     }
 }, {

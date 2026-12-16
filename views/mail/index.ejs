@@ -1,0 +1,842 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title><%= title %></title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" rel="stylesheet">
+    <style>
+        :root { --mail-blue: #0f6cbd; --mail-blue-dark: #0b4f8c; --mail-bg: #f3f2f1; --mail-border: #e1dfdd; --mail-select: #cfe4fa; }
+        html, body { height: 100%; margin: 0; }
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background: var(--mail-bg); color: #201f1e; overflow: hidden; }
+        .topbar { height: 52px; background: var(--mail-blue); color: #fff; display: flex; align-items: center; gap: 10px; padding: 0 12px; }
+        .topbar a { color: #fff; text-decoration: none; }
+        .topbar .brand { font-weight: 600; font-size: 1.05rem; display: flex; align-items: center; gap: 8px; }
+        .topbar .search { flex: 1; max-width: 520px; position: relative; }
+        .topbar .search input { width: 100%; border: 0; border-radius: 4px; padding: 6px 12px 6px 32px; background: rgba(255,255,255,.95); }
+        .topbar .search i { position: absolute; left: 10px; top: 9px; color: #666; font-size: .85rem; }
+        .topbar select { max-width: 230px; }
+        .topbar .btn-top { color: #fff; background: rgba(255,255,255,.15); border: 0; }
+        .topbar .btn-top:hover { background: rgba(255,255,255,.28); color: #fff; }
+        .app { display: grid; grid-template-columns: 220px 380px 1fr; height: calc(100vh - 52px); }
+        .pane { background: #fff; border-right: 1px solid var(--mail-border); min-height: 0; display: flex; flex-direction: column; }
+        .sidebar { background: #faf9f8; padding: 10px 6px; overflow-y: auto; }
+        .btn-compose { width: calc(100% - 12px); margin: 0 6px 10px; background: var(--mail-blue); color: #fff; }
+        .btn-compose:hover { background: var(--mail-blue-dark); color: #fff; }
+        .folder { display: flex; align-items: center; gap: 8px; padding: 6px 10px; margin: 1px 4px; border-radius: 4px; cursor: pointer; font-size: .92rem; user-select: none; }
+        .folder:hover { background: #edebe9; }
+        .folder.active { background: var(--mail-select); font-weight: 600; }
+        .folder .count { margin-left: auto; font-size: .78rem; color: var(--mail-blue-dark); font-weight: 600; }
+        .side-label { font-size: .72rem; text-transform: uppercase; letter-spacing: .05em; color: #777; margin: 14px 12px 4px; }
+        .list-head { padding: 8px 10px; border-bottom: 1px solid var(--mail-border); display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+        .list-head .title { font-weight: 600; margin-right: auto; }
+        .chip { border: 1px solid var(--mail-border); background: #fff; border-radius: 14px; padding: 1px 10px; font-size: .78rem; cursor: pointer; }
+        .chip.on { background: var(--mail-select); border-color: var(--mail-blue); }
+        .bulkbar { padding: 6px 10px; background: #eff6fc; border-bottom: 1px solid var(--mail-border); display: none; gap: 6px; align-items: center; font-size: .85rem; }
+        .bulkbar.show { display: flex; }
+        .messages { overflow-y: auto; flex: 1; }
+        .msg { display: grid; grid-template-columns: 22px 1fr auto; gap: 2px 8px; padding: 8px 10px; border-bottom: 1px solid #f0efee; cursor: pointer; border-left: 3px solid transparent; }
+        .msg:hover { background: #f5f5f5; }
+        .msg.active { background: var(--mail-select); }
+        .msg.unread { border-left-color: var(--mail-blue); }
+        .msg.unread .from, .msg.unread .subj { font-weight: 700; }
+        .msg .from { font-size: .9rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .msg .when { font-size: .75rem; color: #666; white-space: nowrap; }
+        .msg .subj { grid-column: 2 / 4; font-size: .85rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--mail-blue-dark); }
+        .msg .prev { grid-column: 2 / 4; font-size: .78rem; color: #777; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .msg .star { color: #bbb; cursor: pointer; } .msg .star.on { color: #d83b01; }
+        .msg input[type=checkbox] { margin-top: 3px; }
+        .more { text-align: center; padding: 10px; }
+        .reader { background: #fff; overflow: hidden; border-right: 0; }
+        .reader-empty { margin: auto; color: #999; text-align: center; }
+        .reader-head { padding: 12px 18px 8px; border-bottom: 1px solid var(--mail-border); }
+        .reader-head h5 { margin: 0 0 6px; word-break: break-word; }
+        .reader-actions { display: flex; flex-wrap: wrap; gap: 4px; padding: 6px 14px; border-bottom: 1px solid var(--mail-border); background: #faf9f8; }
+        .reader-actions .btn { font-size: .85rem; }
+        .meta { font-size: .85rem; color: #555; }
+        .atts { padding: 8px 18px; border-bottom: 1px solid var(--mail-border); display: flex; flex-wrap: wrap; gap: 8px; align-items: center; background: #fcfcfc; }
+        .att { display: flex; align-items: center; gap: 8px; border: 1px solid var(--mail-border); border-radius: 6px; padding: 5px 8px; background: #fff; max-width: 320px; }
+        .att .ic { font-size: 1.3rem; color: var(--mail-blue); }
+        .att .nm { font-size: .82rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 170px; }
+        .att .sz { font-size: .72rem; color: #777; }
+        .imgbar { padding: 6px 18px; background: #fff4ce; font-size: .82rem; display: none; }
+        .reader-body { flex: 1; min-height: 0; }
+        .reader-body iframe { width: 100%; height: 100%; border: 0; }
+        .overlay-drop { position: fixed; inset: 0; background: rgba(15,108,189,.15); border: 4px dashed var(--mail-blue); z-index: 2000; display: none; align-items: center; justify-content: center; font-size: 1.6rem; color: var(--mail-blue-dark); pointer-events: none; }
+        .overlay-drop.show { display: flex; }
+        #editor { min-height: 220px; max-height: 40vh; overflow-y: auto; border: 1px solid var(--mail-border); border-radius: 4px; padding: 10px; outline: none; }
+        .editor-bar button { border: 0; background: transparent; padding: 3px 8px; border-radius: 3px; }
+        .editor-bar button:hover { background: #edebe9; }
+        .dropzone { border: 2px dashed var(--mail-border); border-radius: 6px; padding: 10px; text-align: center; color: #777; font-size: .85rem; cursor: pointer; }
+        .dropzone.hot { border-color: var(--mail-blue); background: #eff6fc; }
+        .suggest { position: absolute; z-index: 1060; background: #fff; border: 1px solid var(--mail-border); border-radius: 4px; box-shadow: 0 4px 14px rgba(0,0,0,.15); max-height: 200px; overflow-y: auto; min-width: 260px; }
+        .suggest div { padding: 5px 10px; cursor: pointer; font-size: .85rem; }
+        .suggest div:hover, .suggest div.sel { background: var(--mail-select); }
+        .toast-wrap { position: fixed; right: 16px; bottom: 16px; z-index: 3000; display: flex; flex-direction: column; gap: 8px; }
+        .toast-msg { background: #323130; color: #fff; padding: 9px 14px; border-radius: 4px; font-size: .88rem; box-shadow: 0 4px 12px rgba(0,0,0,.25); }
+        .toast-msg.err { background: #a4262c; }
+        .empty-state { margin: auto; text-align: center; padding: 40px; }
+        @media (max-width: 1000px) {
+            .app { grid-template-columns: 180px 1fr; }
+            .reader { display: none; position: fixed; inset: 52px 0 0 0; z-index: 900; }
+            .app.show-reader .reader { display: flex; }
+        }
+        @media (max-width: 640px) { .app { grid-template-columns: 1fr; } .sidebar { display: none; } .app.show-folders .sidebar { display: block; position: fixed; inset: 52px 0 0 0; z-index: 800; } }
+    </style>
+</head>
+<body>
+    <div class="topbar">
+        <a href="/" class="brand" title="All modules"><i class="fas fa-layer-group"></i></a>
+        <button class="btn btn-sm btn-top d-sm-none" id="btnFolders"><i class="fas fa-bars"></i></button>
+        <span class="brand"><i class="fas fa-envelope"></i> Mail</span>
+        <select id="accountSelect" class="form-select form-select-sm"></select>
+        <div class="search"><i class="fas fa-search"></i><input id="searchInput" type="search" placeholder="Search mail (press / to focus)" autocomplete="off"></div>
+        <div class="ms-auto d-flex gap-2">
+            <a class="btn btn-sm btn-top" id="outlookWebBtn" href="https://outlook.office.com/mail/" target="_blank" rel="noopener" title="Open this mailbox in Outlook on the web"><i class="fab fa-microsoft"></i> <span class="d-none d-lg-inline">Outlook</span></a>
+            <button class="btn btn-sm btn-top" id="btnAgenda" title="Upcoming calendar events"><i class="far fa-calendar"></i></button>
+            <a class="btn btn-sm btn-top" href="/mail/accounts" title="Manage accounts"><i class="fas fa-cog"></i></a>
+        </div>
+    </div>
+
+    <div class="app" id="app">
+        <div class="pane sidebar" id="sidebar">
+            <button class="btn btn-compose" id="btnCompose"><i class="fas fa-pen"></i> New message</button>
+            <div id="folderList"></div>
+            <div class="side-label">Quick views</div>
+            <div class="folder" id="viewAttachments"><i class="fas fa-paperclip"></i> With attachments</div>
+            <div class="folder" id="viewUnread"><i class="far fa-envelope"></i> Unread</div>
+        </div>
+
+        <div class="pane" id="listPane">
+            <div class="list-head">
+                <span class="title" id="listTitle">Inbox</span>
+                <span class="chip" id="chipUnread">Unread</span>
+                <span class="chip" id="chipAtt"><i class="fas fa-paperclip"></i></span>
+                <button class="btn btn-sm btn-outline-secondary" id="btnRefresh" title="Refresh"><i class="fas fa-sync-alt"></i></button>
+            </div>
+            <div class="bulkbar" id="bulkbar">
+                <span id="bulkCount"></span>
+                <button class="btn btn-sm btn-outline-secondary" data-bulk="read">Mark read</button>
+                <button class="btn btn-sm btn-outline-secondary" data-bulk="unread">Mark unread</button>
+                <button class="btn btn-sm btn-outline-danger" data-bulk="delete"><i class="far fa-trash-alt"></i> Delete</button>
+                <button class="btn btn-sm btn-link ms-auto" data-bulk="clear">Clear</button>
+            </div>
+            <div class="messages" id="messages"></div>
+        </div>
+
+        <div class="pane reader" id="reader">
+            <div class="reader-empty" id="readerEmpty"><i class="far fa-envelope-open fa-3x mb-2"></i><div>Select a message to read it</div></div>
+            <div id="readerView" style="display:none; flex-direction:column; height:100%;">
+                <div class="reader-head">
+                    <button class="btn btn-sm btn-light d-lg-none mb-2" id="btnBack"><i class="fas fa-arrow-left"></i> Back</button>
+                    <h5 id="rSubject"></h5>
+                    <div class="meta" id="rMeta"></div>
+                </div>
+                <div class="reader-actions">
+                    <button class="btn btn-sm btn-light" id="aReply"><i class="fas fa-reply"></i> Reply</button>
+                    <button class="btn btn-sm btn-light" id="aReplyAll"><i class="fas fa-reply-all"></i> Reply all</button>
+                    <button class="btn btn-sm btn-light" id="aForward"><i class="fas fa-share"></i> Forward</button>
+                    <button class="btn btn-sm btn-light" id="aArchive"><i class="fas fa-box-archive"></i> Archive</button>
+                    <button class="btn btn-sm btn-light" id="aDelete"><i class="far fa-trash-alt"></i> Delete</button>
+                    <button class="btn btn-sm btn-light" id="aUnread"><i class="far fa-envelope"></i> Mark unread</button>
+                    <div class="dropdown">
+                        <button class="btn btn-sm btn-light dropdown-toggle" data-bs-toggle="dropdown">Move</button>
+                        <ul class="dropdown-menu" id="moveMenu" style="max-height:300px; overflow:auto;"></ul>
+                    </div>
+                    <a class="btn btn-sm btn-light ms-auto" id="aOutlook" target="_blank" rel="noopener" style="display:none"><i class="fab fa-microsoft"></i> Open in Outlook</a>
+                </div>
+                <div class="atts" id="rAtts" style="display:none"></div>
+                <div class="imgbar" id="imgBar">Remote images are blocked for your privacy. <a href="#" id="loadImages">Load images</a></div>
+                <div class="reader-body"><iframe id="rFrame" sandbox="allow-popups allow-popups-to-escape-sandbox" title="Message body"></iframe></div>
+            </div>
+        </div>
+    </div>
+
+    <div class="overlay-drop" id="dropOverlay"><div><i class="fas fa-paperclip"></i> Drop files to attach to a new message</div></div>
+    <div class="toast-wrap" id="toasts"></div>
+
+    <!-- Compose -->
+    <div class="modal fade" id="composeModal" tabindex="-1" data-bs-backdrop="static">
+        <div class="modal-dialog modal-lg modal-dialog-scrollable">
+            <div class="modal-content">
+                <div class="modal-header py-2">
+                    <h6 class="modal-title" id="composeTitle">New message</h6>
+                    <button type="button" class="btn-close" id="composeClose"></button>
+                </div>
+                <div class="modal-body position-relative">
+                    <div class="row g-2 mb-2 align-items-center">
+                        <div class="col-auto" style="width:70px"><label class="form-label m-0 small">From</label></div>
+                        <div class="col"><input class="form-control form-control-sm" id="cFrom" readonly></div>
+                    </div>
+                    <div class="row g-2 mb-2 align-items-center">
+                        <div class="col-auto" style="width:70px"><label class="form-label m-0 small">To</label></div>
+                        <div class="col"><input class="form-control form-control-sm" id="cTo" data-suggest autocomplete="off" placeholder="name@example.com, ..."></div>
+                        <div class="col-auto small"><a href="#" id="showCc">Cc</a> | <a href="#" id="showBcc">Bcc</a></div>
+                    </div>
+                    <div class="row g-2 mb-2 align-items-center" id="rowCc" style="display:none">
+                        <div class="col-auto" style="width:70px"><label class="form-label m-0 small">Cc</label></div>
+                        <div class="col"><input class="form-control form-control-sm" id="cCc" data-suggest autocomplete="off"></div>
+                    </div>
+                    <div class="row g-2 mb-2 align-items-center" id="rowBcc" style="display:none">
+                        <div class="col-auto" style="width:70px"><label class="form-label m-0 small">Bcc</label></div>
+                        <div class="col"><input class="form-control form-control-sm" id="cBcc" data-suggest autocomplete="off"></div>
+                    </div>
+                    <div class="row g-2 mb-2 align-items-center">
+                        <div class="col-auto" style="width:70px"><label class="form-label m-0 small">Subject</label></div>
+                        <div class="col"><input class="form-control form-control-sm" id="cSubject"></div>
+                    </div>
+                    <div class="editor-bar mb-1">
+                        <button type="button" data-cmd="bold" title="Bold"><i class="fas fa-bold"></i></button>
+                        <button type="button" data-cmd="italic" title="Italic"><i class="fas fa-italic"></i></button>
+                        <button type="button" data-cmd="underline" title="Underline"><i class="fas fa-underline"></i></button>
+                        <button type="button" data-cmd="insertUnorderedList" title="Bulleted list"><i class="fas fa-list-ul"></i></button>
+                        <button type="button" data-cmd="insertOrderedList" title="Numbered list"><i class="fas fa-list-ol"></i></button>
+                        <button type="button" data-cmd="createLink" title="Link"><i class="fas fa-link"></i></button>
+                        <button type="button" data-cmd="removeFormat" title="Clear formatting"><i class="fas fa-remove-format"></i></button>
+                    </div>
+                    <div id="editor" contenteditable="true"></div>
+                    <div class="small text-muted mt-1" id="quoteNote" style="display:none">The original message will be quoted below your reply automatically.</div>
+                    <div class="mt-3">
+                        <div class="dropzone" id="cDrop"><i class="fas fa-paperclip"></i> Drag files here, paste images, or click to browse (up to 150 MB each)</div>
+                        <input type="file" id="cFiles" multiple hidden>
+                        <div id="cFileList" class="mt-2"></div>
+                    </div>
+                    <div class="alert alert-danger py-2 mt-2 mb-0" id="cError" style="display:none"></div>
+                    <div class="progress mt-2" id="cProgressWrap" style="display:none; height:8px;"><div class="progress-bar" id="cProgress" style="width:0"></div></div>
+                </div>
+                <div class="modal-footer py-2">
+                    <a href="#" class="btn btn-sm btn-link me-auto" id="cMailto" title="Open a new message in your default mail app (no attachments)"><i class="fas fa-external-link-alt"></i> Open in default mail app</a>
+                    <button class="btn btn-sm btn-outline-secondary" id="cDiscard">Discard</button>
+                    <button class="btn btn-sm btn-primary" id="cSend"><i class="fas fa-paper-plane"></i> Send</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Attachment preview -->
+    <div class="modal fade" id="previewModal" tabindex="-1">
+        <div class="modal-dialog modal-xl modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header py-2"><h6 class="modal-title" id="pvTitle"></h6><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+                <div class="modal-body p-0 text-center" style="height:75vh; background:#f3f2f1;" id="pvBody"></div>
+                <div class="modal-footer py-2"><a class="btn btn-sm btn-primary" id="pvDownload"><i class="fas fa-download"></i> Download</a></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Agenda -->
+    <div class="modal fade" id="agendaModal" tabindex="-1">
+        <div class="modal-dialog modal-dialog-scrollable">
+            <div class="modal-content">
+                <div class="modal-header py-2"><h6 class="modal-title"><i class="far fa-calendar"></i> Next 14 days</h6><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+                <div class="modal-body" id="agendaBody"></div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+    (function () {
+        const $ = s => document.querySelector(s);
+        const $$ = s => Array.from(document.querySelectorAll(s));
+        const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+        const MAX_FILE = 150 * 1024 * 1024;
+        const ROLE_ORDER = ['inbox', 'drafts', 'sentitems', 'archive', 'junkemail', 'deleteditems'];
+        const ROLE_ICON = { inbox: 'fa-inbox', drafts: 'fa-file-pen', sentitems: 'fa-paper-plane', archive: 'fa-box-archive', junkemail: 'fa-ban', deleteditems: 'fa-trash-can' };
+
+        const S = { accounts: [], account: null, folders: [], folder: null, messages: [], page: 0, hasMore: false, query: '', unread: false, attachments: false, open: null, checked: new Set(), loading: false, allowImages: false, pool: new Map() };
+        let compose = null;
+        let composeModal, previewModal, agendaModal;
+
+        const base = () => `/mail/api/${S.account.id}`;
+        const folderObj = () => S.folders.find(f => f.id === S.folder);
+        const roleOf = id => (S.folders.find(f => f.id === id) || {}).role;
+        const byRole = r => S.folders.find(f => f.role === r);
+
+        async function api(path, opts) {
+            const res = await fetch(path, opts);
+            let data = null;
+            try { data = await res.json(); } catch (e) { /* non-json */ }
+            if (!res.ok) throw new Error((data && data.error) || `Request failed (${res.status})`);
+            return data;
+        }
+        const post = (path, body) => api(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+
+        function toast(msg, isErr) {
+            const el = document.createElement('div');
+            el.className = 'toast-msg' + (isErr ? ' err' : '');
+            el.textContent = msg;
+            $('#toasts').appendChild(el);
+            setTimeout(() => el.remove(), isErr ? 7000 : 3500);
+        }
+
+        function fmtBytes(n) {
+            if (!n && n !== 0) return '';
+            const u = ['B', 'KB', 'MB', 'GB'];
+            let i = 0;
+            while (n >= 1024 && i < u.length - 1) { n /= 1024; i++; }
+            return `${n >= 10 || i === 0 ? Math.round(n) : n.toFixed(1)} ${u[i]}`;
+        }
+        function fmtDate(iso, long) {
+            const d = new Date(iso);
+            if (isNaN(d)) return '';
+            if (long) return d.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+            const now = new Date();
+            if (d.toDateString() === now.toDateString()) return d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
+            if (d.getFullYear() === now.getFullYear()) return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+            return d.toLocaleDateString(undefined, { year: '2-digit', month: 'short', day: 'numeric' });
+        }
+        const who = p => (p && (p.name || p.address)) || '';
+        const whoFull = p => p && p.address ? (p.name ? `${p.name} <${p.address}>` : p.address) : '';
+        function fileIcon(name, type) {
+            const n = (name || '').toLowerCase();
+            if (/^image\//.test(type || '')) return 'fa-file-image';
+            if (/\.pdf$/.test(n)) return 'fa-file-pdf';
+            if (/\.(docx?|rtf)$/.test(n)) return 'fa-file-word';
+            if (/\.(xlsx?|csv)$/.test(n)) return 'fa-file-excel';
+            if (/\.(pptx?)$/.test(n)) return 'fa-file-powerpoint';
+            if (/\.(zip|rar|7z|gz)$/.test(n)) return 'fa-file-zipper';
+            return 'fa-file';
+        }
+        const previewable = (t, name) => /^image\/(png|jpe?g|gif|webp|bmp)$/i.test(t || '') || /pdf/i.test(t || '') || /\.pdf$/i.test(name || '');
+
+        // ---------- Init ----------
+        async function init() {
+            composeModal = new bootstrap.Modal($('#composeModal'));
+            previewModal = new bootstrap.Modal($('#previewModal'));
+            agendaModal = new bootstrap.Modal($('#agendaModal'));
+            try {
+                const data = await api('/mail/api/accounts');
+                S.accounts = data.accounts;
+            } catch (e) { toast(e.message, true); }
+
+            if (!S.accounts.length) {
+                $('#listPane').innerHTML = '';
+                $('#sidebar').innerHTML = '';
+                $('#reader').innerHTML = '<div class="empty-state"><i class="far fa-envelope fa-3x mb-3 text-muted"></i><h5>Connect your first mailbox</h5><p class="text-muted">Sign in with Microsoft or add an IMAP/SMTP account to get started.</p><a class="btn btn-primary" href="/mail/accounts">Add account</a></div>';
+                $('#reader').style.display = 'flex';
+                $('#app').style.gridTemplateColumns = '1fr';
+                return;
+            }
+
+            const wanted = new URLSearchParams(location.search).get('account') || localStorage.getItem('mailAccount');
+            S.account = S.accounts.find(a => a.id === wanted) || S.accounts.find(a => a.isDefault) || S.accounts[0];
+            $('#accountSelect').innerHTML = S.accounts.map(a => `<option value="${esc(a.id)}">${esc(a.label)} (${esc(a.email)})</option>`).join('');
+            $('#accountSelect').value = S.account.id;
+            bind();
+            await switchAccount();
+            setInterval(poll, 60000);
+        }
+
+        async function switchAccount() {
+            localStorage.setItem('mailAccount', S.account.id);
+            S.open = null; S.messages = []; S.checked.clear(); S.query = ''; $('#searchInput').value = '';
+            $('#outlookWebBtn').style.display = S.account.type === 'graph' ? '' : 'none';
+            $('#btnAgenda').style.display = S.account.type === 'graph' ? '' : 'none';
+            showReader(null);
+            renderMessages();
+            try {
+                await loadFolders();
+                const inbox = byRole('inbox') || S.folders[0];
+                if (inbox) await selectFolder(inbox.id);
+            } catch (e) { toast(e.message, true); renderMessages(e.message); }
+        }
+
+        async function loadFolders() {
+            const data = await api(`${base()}/folders`);
+            const rank = f => { const i = ROLE_ORDER.indexOf(f.role); return i === -1 ? 99 : i; };
+            S.folders = data.folders.slice().sort((a, b) => (a.depth || 0) - (b.depth || 0) || rank(a) - rank(b) || a.name.localeCompare(b.name));
+            renderFolders();
+        }
+
+        function renderFolders() {
+            $('#folderList').innerHTML = S.folders.map(f => `
+                <div class="folder ${f.id === S.folder && !S.attachments && !S.unread ? 'active' : ''}" data-id="${esc(f.id)}" style="padding-left:${10 + (f.depth || 0) * 16}px">
+                    <i class="fas ${ROLE_ICON[f.role] || 'fa-folder'}"></i><span>${esc(f.name)}</span>
+                    ${f.unread ? `<span class="count">${f.unread}</span>` : ''}
+                </div>`).join('');
+            $$('#folderList .folder').forEach(el => el.onclick = () => { S.attachments = false; S.unread = false; syncChips(); selectFolder(el.dataset.id); });
+            $('#moveMenu').innerHTML = S.folders.map(f => `<li><a class="dropdown-item" href="#" data-dest="${esc(f.id)}">${esc(f.name)}</a></li>`).join('');
+            $$('#moveMenu a').forEach(a => a.onclick = e => { e.preventDefault(); if (S.open) moveMessages([S.open.id], a.dataset.dest); });
+        }
+
+        async function selectFolder(id) {
+            S.folder = id; S.page = 0; S.query = ''; $('#searchInput').value = ''; S.checked.clear();
+            showReader(null);
+            await loadMessages(true);
+            renderFolders();
+        }
+
+        function syncChips() {
+            $('#chipUnread').classList.toggle('on', S.unread);
+            $('#chipAtt').classList.toggle('on', S.attachments);
+            $('#viewAttachments').classList.toggle('active', S.attachments);
+            $('#viewUnread').classList.toggle('active', S.unread);
+        }
+
+        // ---------- Messages ----------
+        async function loadMessages(reset, silent) {
+            if (S.loading) return;
+            S.loading = true;
+            if (reset) { S.page = 0; if (!silent) { S.messages = []; renderMessages(); } }
+            try {
+                const params = new URLSearchParams({ folder: S.folder || '', page: S.page });
+                if (S.query) params.set('q', S.query);
+                if (S.unread) params.set('unread', '1');
+                if (S.attachments) params.set('attachments', '1');
+                const data = await api(`${base()}/messages?${params}`);
+                S.messages = reset ? data.messages : S.messages.concat(data.messages);
+                S.hasMore = data.hasMore;
+                data.messages.forEach(m => [m.from, ...(m.to || [])].forEach(p => { if (p && p.address) S.pool.set(p.address.toLowerCase(), p.name || ''); }));
+                renderMessages();
+            } catch (e) {
+                if (!silent) { toast(e.message, true); renderMessages(e.message); }
+            } finally { S.loading = false; }
+            const f = folderObj();
+            $('#listTitle').textContent = S.query ? `Search: ${S.query}` : (S.attachments ? 'With attachments' : (S.unread ? 'Unread' : (f ? f.name : 'Mail')));
+        }
+
+        function renderMessages(error) {
+            const box = $('#messages');
+            if (error) { box.innerHTML = `<div class="p-3 text-danger small">${esc(error)}</div>`; return; }
+            if (S.loading && !S.messages.length) { box.innerHTML = '<div class="p-4 text-center text-muted"><div class="spinner-border spinner-border-sm"></div> Loading...</div>'; return; }
+            if (!S.messages.length) { box.innerHTML = '<div class="p-4 text-center text-muted">No messages</div>'; updateBulk(); return; }
+            const sentView = ['sentitems', 'drafts'].includes(roleOf(S.folder));
+            box.innerHTML = S.messages.map(m => `
+                <div class="msg ${m.isRead ? '' : 'unread'} ${S.open && S.open.id === m.id ? 'active' : ''}" data-id="${esc(m.id)}">
+                    <input type="checkbox" ${S.checked.has(m.id) ? 'checked' : ''} data-check>
+                    <div class="from">${esc(sentView ? (m.to || []).map(who).join(', ') || '(no recipient)' : who(m.from))}</div>
+                    <div class="when">${m.hasAttachments ? '<i class="fas fa-paperclip me-1"></i>' : ''}${esc(fmtDate(m.date))}</div>
+                    <i class="${m.isFlagged ? 'fas' : 'far'} fa-flag star ${m.isFlagged ? 'on' : ''}" data-flag></i>
+                    <div class="subj" style="grid-column:2/4">${esc(m.subject)}</div>
+                    ${m.preview ? `<div class="prev">${esc(m.preview)}</div>` : ''}
+                </div>`).join('') + (S.hasMore ? '<div class="more"><button class="btn btn-sm btn-outline-primary" id="btnMore">Load more</button></div>' : '');
+            $$('#messages .msg').forEach(el => {
+                el.onclick = e => {
+                    const id = el.dataset.id;
+                    if (e.target.matches('[data-check]')) { e.target.checked ? S.checked.add(id) : S.checked.delete(id); updateBulk(); return; }
+                    if (e.target.matches('[data-flag]')) { toggleFlag(id); return; }
+                    openMessage(id);
+                };
+            });
+            const more = $('#btnMore');
+            if (more) more.onclick = () => { S.page++; loadMessages(false); };
+            updateBulk();
+        }
+
+        function updateBulk() {
+            $('#bulkbar').classList.toggle('show', S.checked.size > 0);
+            $('#bulkCount').textContent = `${S.checked.size} selected`;
+        }
+
+        async function poll() {
+            if (document.hidden || S.query || S.page > 0 || !S.account) return;
+            const before = S.messages.length ? S.messages[0].id : null;
+            await loadMessages(true, true);
+            if (S.messages.length && S.messages[0].id !== before) loadFolders().catch(() => {});
+        }
+
+        // ---------- Reader ----------
+        function showReader(m) {
+            $('#readerEmpty').style.display = m ? 'none' : '';
+            $('#readerView').style.display = m ? 'flex' : 'none';
+            $('#app').classList.toggle('show-reader', !!m);
+        }
+
+        async function openMessage(id) {
+            const row = S.messages.find(x => x.id === id);
+            S.open = row || { id };
+            $$('#messages .msg').forEach(el => el.classList.toggle('active', el.dataset.id === id));
+            showReader(true);
+            $('#rSubject').textContent = row ? row.subject : 'Loading...';
+            $('#rMeta').textContent = '';
+            $('#rAtts').style.display = 'none';
+            $('#rFrame').srcdoc = '';
+            try {
+                const data = await api(`${base()}/message?${new URLSearchParams({ id, folder: S.folder || '', markRead: '1' })}`);
+                if (!S.open || S.open.id !== id) return;
+                const wasUnread = row && !row.isRead;
+                S.open = data.message;
+                if (row) { row.isRead = true; const el = $(`#messages .msg[data-id="${CSS.escape(id)}"]`); if (el) el.classList.remove('unread'); }
+                if (wasUnread) { const f = folderObj(); if (f && f.unread > 0) { f.unread--; renderFolders(); } }
+                renderReader();
+            } catch (e) { toast(e.message, true); $('#rSubject').textContent = 'Could not open message'; }
+        }
+
+        function renderReader() {
+            const m = S.open;
+            $('#rSubject').textContent = m.subject;
+            const line = (label, list) => list && list.length ? `<div><b>${label}:</b> ${esc(list.map(whoFull).join(', '))}</div>` : '';
+            $('#rMeta').innerHTML = `<div><b>${esc(whoFull(m.from))}</b> <span class="ms-2">${esc(fmtDate(m.date, true))}</span></div>${line('To', m.to)}${line('Cc', m.cc)}`;
+            const link = $('#aOutlook');
+            if (m.webLink) { link.href = m.webLink; link.style.display = ''; } else { link.style.display = 'none'; }
+            $('#aUnread').innerHTML = '<i class="far fa-envelope"></i> Mark unread';
+            renderAttachments(m);
+            S.allowImages = false;
+            renderBody();
+        }
+
+        function visibleAtts(m) {
+            const used = new Set();
+            (m.bodyHtml || '').replace(/cid:([^"'\s)>]+)/gi, (x, cid) => used.add(decodeURIComponent(cid).toLowerCase()));
+            return m.attachments.filter(a => !(a.isInline && a.contentId && used.has(a.contentId.toLowerCase())));
+        }
+
+        function attUrl(m, a, inline) {
+            return `${base()}/attachment?${new URLSearchParams({ id: m.id, att: a.id, folder: S.folder || '', ...(inline ? { inline: '1' } : {}) })}`;
+        }
+
+        function renderAttachments(m) {
+            const atts = visibleAtts(m);
+            const box = $('#rAtts');
+            if (!atts.length) { box.style.display = 'none'; return; }
+            box.style.display = 'flex';
+            box.innerHTML = atts.map((a, i) => `
+                <div class="att"><i class="far ${fileIcon(a.name, a.contentType)} ic"></i>
+                    <div><div class="nm" title="${esc(a.name)}">${esc(a.name)}</div><div class="sz">${esc(fmtBytes(a.size))}</div></div>
+                    ${previewable(a.contentType, a.name) ? `<button class="btn btn-sm btn-light" data-prev="${i}" title="Preview"><i class="far fa-eye"></i></button>` : ''}
+                    <a class="btn btn-sm btn-light" href="${esc(attUrl(m, a))}" title="Download"><i class="fas fa-download"></i></a>
+                </div>`).join('') + (atts.length > 1 ? '<button class="btn btn-sm btn-outline-primary" id="dlAll"><i class="fas fa-download"></i> Download all</button>' : '');
+            $$('#rAtts [data-prev]').forEach(b => b.onclick = () => openPreview(m, atts[+b.dataset.prev]));
+            const all = $('#dlAll');
+            if (all) all.onclick = async () => {
+                for (const a of atts) { const l = document.createElement('a'); l.href = attUrl(m, a); l.download = a.name; document.body.appendChild(l); l.click(); l.remove(); await new Promise(r => setTimeout(r, 400)); }
+            };
+        }
+
+        function openPreview(m, a) {
+            $('#pvTitle').textContent = a.name;
+            $('#pvDownload').href = attUrl(m, a);
+            const url = attUrl(m, a, true);
+            $('#pvBody').innerHTML = /^image\//i.test(a.contentType || '')
+                ? `<img src="${esc(url)}" style="max-width:100%;max-height:100%;object-fit:contain">`
+                : `<iframe src="${esc(url)}" style="width:100%;height:100%;border:0"></iframe>`;
+            previewModal.show();
+        }
+        $('#previewModal').addEventListener('hidden.bs.modal', () => { $('#pvBody').innerHTML = ''; });
+
+        async function renderBody() {
+            const m = S.open;
+            let html = m.bodyHtml;
+            if (!html) html = `<pre style="white-space:pre-wrap;font-family:inherit">${esc(m.bodyText || '')}</pre>`;
+            html = html.replace(/<meta[^>]*>/gi, '').replace(/<base[^>]*>/gi, '');
+
+            const cids = {};
+            (m.attachments || []).filter(a => a.contentId).forEach(a => { cids[a.contentId.toLowerCase()] = a; });
+            const needed = [...new Set((html.match(/cid:[^"'\s)>]+/gi) || []).map(s => decodeURIComponent(s.slice(4)).toLowerCase()))].filter(c => cids[c]);
+            const openId = m.id;
+            await Promise.all(needed.map(async cid => {
+                try {
+                    const res = await fetch(attUrl(m, cids[cid], true));
+                    if (!res.ok) return;
+                    const blob = await res.blob();
+                    if (!/^image\//.test(blob.type)) return;
+                    const dataUrl = await new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(blob); });
+                    html = html.split(new RegExp('cid:' + cid.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi')).join(dataUrl);
+                } catch (e) { /* leave broken image */ }
+            }));
+            if (!S.open || S.open.id !== openId) return;
+
+            const hasRemote = /<img[^>]+src\s*=\s*["']?https?:/i.test(html) || /url\(\s*["']?https?:/i.test(html);
+            $('#imgBar').style.display = hasRemote && !S.allowImages ? 'block' : 'none';
+            const imgSrc = S.allowImages ? "data: https: http:" : 'data:';
+            $('#rFrame').srcdoc = `<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src ${imgSrc}; style-src 'unsafe-inline'; font-src data:"><base target="_blank"><style>body{font-family:Segoe UI,Tahoma,sans-serif;font-size:14px;margin:14px 18px;word-wrap:break-word;color:#201f1e}img{max-width:100%;height:auto}table{max-width:100%}blockquote{margin-left:0;padding-left:10px;border-left:2px solid #ccc;color:#555}</style></head><body>${html}</body></html>`;
+        }
+        $('#loadImages').onclick = e => { e.preventDefault(); S.allowImages = true; renderBody(); };
+
+        // ---------- Actions ----------
+        async function act(action, ids, extra) {
+            await post(`${base()}/action`, Object.assign({ action, ids, folder: S.folder }, extra || {}));
+        }
+        function removeLocal(ids) {
+            const set = new Set(ids);
+            S.messages = S.messages.filter(m => !set.has(m.id));
+            ids.forEach(i => S.checked.delete(i));
+            if (S.open && set.has(S.open.id)) { S.open = null; showReader(null); }
+            renderMessages();
+            loadFolders().catch(() => {});
+        }
+        async function deleteMessages(ids) {
+            const permanent = roleOf(S.folder) === 'deleteditems';
+            if (permanent && !confirm(`Permanently delete ${ids.length} message(s)? This cannot be undone.`)) return;
+            try {
+                const trash = byRole('deleteditems');
+                await act('delete', ids, { permanent, trash: trash && trash.id });
+                removeLocal(ids);
+                toast(permanent ? 'Deleted permanently' : 'Moved to Deleted Items');
+            } catch (e) { toast(e.message, true); }
+        }
+        async function moveMessages(ids, dest) {
+            try { await act('move', ids, { dest }); removeLocal(ids); toast('Moved'); } catch (e) { toast(e.message, true); }
+        }
+        async function toggleFlag(id) {
+            const m = S.messages.find(x => x.id === id);
+            if (!m) return;
+            const next = !m.isFlagged;
+            m.isFlagged = next; renderMessages();
+            try { await act(next ? 'flag' : 'unflag', [id]); } catch (e) { m.isFlagged = !next; renderMessages(); toast(e.message, true); }
+        }
+        async function bulk(kind) {
+            const ids = [...S.checked];
+            if (kind === 'clear') { S.checked.clear(); renderMessages(); return; }
+            if (kind === 'delete') return deleteMessages(ids);
+            try {
+                await act(kind, ids);
+                S.messages.forEach(m => { if (S.checked.has(m.id)) m.isRead = kind === 'read'; });
+                S.checked.clear(); renderMessages(); loadFolders().catch(() => {});
+            } catch (e) { toast(e.message, true); }
+        }
+
+        // ---------- Compose ----------
+        const splitAddrs = v => (v || '').split(/[,;]/).map(s => s.trim()).filter(Boolean);
+        function myAddress() { return S.account.email.toLowerCase(); }
+
+        function openCompose(opts) {
+            opts = opts || {};
+            compose = { mode: opts.mode || 'new', referenceId: opts.referenceId || null, referenceFolder: opts.referenceFolder || null, files: [] };
+            $('#composeTitle').textContent = ({ new: 'New message', reply: 'Reply', replyAll: 'Reply all', forward: 'Forward' })[compose.mode];
+            $('#cFrom').value = `${S.account.label} <${S.account.email}>`;
+            $('#cTo').value = opts.to || ''; $('#cCc').value = opts.cc || ''; $('#cBcc').value = '';
+            $('#cSubject').value = opts.subject || '';
+            $('#rowCc').style.display = opts.cc ? '' : 'none'; $('#rowBcc').style.display = 'none';
+            const sig = S.account.signature ? `<br><br><div class="sig">${S.account.signature}</div>` : '<br>';
+            $('#editor').innerHTML = (opts.html || '') + sig;
+            $('#quoteNote').style.display = compose.mode === 'new' ? 'none' : '';
+            $('#cError').style.display = 'none'; $('#cProgressWrap').style.display = 'none';
+            $('#cSend').disabled = false;
+            (opts.files || []).forEach(f => addFile(f));
+            renderFiles();
+            composeModal.show();
+            setTimeout(() => (compose.mode === 'new' && !$('#cTo').value ? $('#cTo') : $('#editor')).focus(), 300);
+        }
+
+        function startReply(mode) {
+            const m = S.open;
+            if (!m || !m.subject) return;
+            const me = myAddress();
+            const replyTo = (m.replyTo && m.replyTo.length ? m.replyTo : [m.from]).filter(p => p && p.address);
+            let to = replyTo.map(whoFull), cc = [];
+            if (mode === 'replyAll') {
+                const others = (m.to || []).concat(m.cc || []).filter(p => p.address && p.address.toLowerCase() !== me && !replyTo.some(r => r.address.toLowerCase() === p.address.toLowerCase()));
+                cc = others.map(whoFull);
+            }
+            if (mode === 'forward') to = [];
+            const prefix = mode === 'forward' ? 'Fwd: ' : 'Re: ';
+            const subject = /^(re|fwd?):\s/i.test(m.subject) ? m.subject.replace(/^(re|fwd?):\s*/i, prefix) : prefix + m.subject;
+            openCompose({ mode, referenceId: m.id, referenceFolder: S.folder, to: to.join(', '), cc: cc.join(', '), subject });
+        }
+
+        function addFile(file) {
+            if (file.size > MAX_FILE) { toast(`${file.name} is larger than 150 MB`, true); return; }
+            if (compose.files.some(f => f.name === file.name && f.size === file.size)) return;
+            compose.files.push(file);
+        }
+        function renderFiles() {
+            const total = compose.files.reduce((s, f) => s + f.size, 0);
+            $('#cFileList').innerHTML = compose.files.map((f, i) => `
+                <div class="att mb-1" style="max-width:100%"><i class="far ${fileIcon(f.name, f.type)} ic"></i>
+                    <div class="flex-grow-1"><div class="nm" style="max-width:360px" title="${esc(f.name)}">${esc(f.name)}</div><div class="sz">${esc(fmtBytes(f.size))}</div></div>
+                    <button class="btn btn-sm btn-light" data-rm="${i}"><i class="fas fa-times"></i></button></div>`).join('')
+                + (compose.files.length ? `<div class="small text-muted">${compose.files.length} file(s), ${esc(fmtBytes(total))}</div>` : '');
+            $$('#cFileList [data-rm]').forEach(b => b.onclick = () => { compose.files.splice(+b.dataset.rm, 1); renderFiles(); });
+        }
+
+        function composeIsDirty() {
+            const text = $('#editor').innerText.trim();
+            const sig = (S.account.signature || '').replace(/<[^>]*>/g, '').trim();
+            return !!(compose && (compose.files.length || $('#cTo').value.trim() || $('#cSubject').value.trim() || (text && text !== sig)));
+        }
+        function closeCompose(force) {
+            if (!force && composeIsDirty() && !confirm('Discard this message?')) return;
+            composeModal.hide(); compose = null;
+        }
+
+        function sendCompose() {
+            const to = $('#cTo').value.trim();
+            if (!to && !$('#cCc').value.trim() && !$('#cBcc').value.trim()) { showComposeError('Add at least one recipient.'); return; }
+            if (!$('#cSubject').value.trim() && !confirm('Send without a subject?')) return;
+            const fd = new FormData();
+            fd.append('to', to); fd.append('cc', $('#cCc').value); fd.append('bcc', $('#cBcc').value);
+            fd.append('subject', $('#cSubject').value); fd.append('html', $('#editor').innerHTML);
+            fd.append('mode', compose.mode);
+            if (compose.referenceId) { fd.append('referenceId', compose.referenceId); fd.append('referenceFolder', compose.referenceFolder || ''); }
+            compose.files.forEach(f => fd.append('files', f, f.name));
+
+            $('#cSend').disabled = true; $('#cError').style.display = 'none';
+            $('#cProgressWrap').style.display = compose.files.length ? '' : 'none';
+            const xhr = new XMLHttpRequest();
+            xhr.open('POST', `${base()}/send`);
+            xhr.upload.onprogress = e => { if (e.lengthComputable) $('#cProgress').style.width = `${Math.round(e.loaded / e.total * 100)}%`; };
+            xhr.onload = () => {
+                let data = {}; try { data = JSON.parse(xhr.responseText); } catch (e) { /* ignore */ }
+                if (xhr.status >= 200 && xhr.status < 300) {
+                    closeCompose(true); toast('Message sent');
+                    if (['sentitems'].includes(roleOf(S.folder))) loadMessages(true, true);
+                    loadFolders().catch(() => {});
+                } else { $('#cSend').disabled = false; showComposeError(data.error || `Send failed (${xhr.status})`); }
+            };
+            xhr.onerror = () => { $('#cSend').disabled = false; showComposeError('Network error while sending. Your message was not sent.'); };
+            xhr.send(fd);
+        }
+        function showComposeError(msg) { const el = $('#cError'); el.textContent = msg; el.style.display = ''; }
+
+        function mailtoHref() {
+            const p = new URLSearchParams();
+            if ($('#cCc').value) p.set('cc', $('#cCc').value);
+            if ($('#cBcc').value) p.set('bcc', $('#cBcc').value);
+            if ($('#cSubject').value) p.set('subject', $('#cSubject').value);
+            const body = $('#editor').innerText.trim();
+            if (body) p.set('body', body);
+            return `mailto:${encodeURIComponent($('#cTo').value)}?${p.toString().replace(/\+/g, '%20')}`;
+        }
+
+        // Suggestions for recipient fields
+        let suggestBox = null, suggestTimer = null;
+        function hideSuggest() { if (suggestBox) { suggestBox.remove(); suggestBox = null; } }
+        async function showSuggest(input) {
+            const parts = input.value.split(/[,;]/);
+            const token = parts[parts.length - 1].trim().toLowerCase();
+            if (token.length < 2) { hideSuggest(); return; }
+            let found = [];
+            S.pool.forEach((name, addr) => { if (addr.includes(token) || name.toLowerCase().includes(token)) found.push({ name, address: addr }); });
+            try {
+                if (S.account.type === 'graph') {
+                    const data = await api(`${base()}/contacts?q=${encodeURIComponent(token)}`);
+                    data.contacts.forEach(c => { if (!found.some(f => f.address.toLowerCase() === c.address.toLowerCase())) found.push(c); });
+                }
+            } catch (e) { /* suggestions are best-effort */ }
+            found = found.slice(0, 8);
+            hideSuggest();
+            if (!found.length || document.activeElement !== input) return;
+            suggestBox = document.createElement('div');
+            suggestBox.className = 'suggest';
+            const r = input.getBoundingClientRect();
+            suggestBox.style.left = `${r.left}px`; suggestBox.style.top = `${r.bottom + 2}px`; suggestBox.style.position = 'fixed';
+            suggestBox.innerHTML = found.map(c => `<div data-a="${esc(c.address)}" data-n="${esc(c.name)}">${esc(c.name ? `${c.name} <${c.address}>` : c.address)}</div>`).join('');
+            suggestBox.onmousedown = e => {
+                const d = e.target.closest('div[data-a]');
+                if (!d) return;
+                e.preventDefault();
+                parts[parts.length - 1] = ' ' + (d.dataset.n ? `${d.dataset.n} <${d.dataset.a}>` : d.dataset.a);
+                input.value = parts.map(s => s.trim()).filter(Boolean).join(', ') + ', ';
+                hideSuggest();
+            };
+            document.body.appendChild(suggestBox);
+        }
+
+        // ---------- Agenda ----------
+        async function showAgenda() {
+            $('#agendaBody').innerHTML = '<div class="text-center text-muted"><div class="spinner-border spinner-border-sm"></div></div>';
+            agendaModal.show();
+            try {
+                const data = await api(`${base()}/agenda`);
+                if (!data.events.length) { $('#agendaBody').innerHTML = '<div class="text-muted text-center">No events in the next 14 days.</div>'; return; }
+                let day = '';
+                $('#agendaBody').innerHTML = data.events.map(e => {
+                    const s = new Date(e.start);
+                    const d = s.toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' });
+                    const head = d !== day ? `<div class="fw-bold mt-3 mb-1">${esc(d)}</div>` : '';
+                    day = d;
+                    const time = e.isAllDay ? 'All day' : `${s.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })} - ${new Date(e.end).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}`;
+                    return `${head}<div class="border rounded p-2 mb-1"><div>${esc(e.subject || '(no title)')}</div><div class="small text-muted">${esc(time)}${e.location ? ' · ' + esc(e.location) : ''}</div>
+                        <div class="small">${e.joinUrl ? `<a href="${esc(e.joinUrl)}" target="_blank" rel="noopener">Join online</a> · ` : ''}${e.webLink ? `<a href="${esc(e.webLink)}" target="_blank" rel="noopener">Open in Outlook</a>` : ''}</div></div>`;
+                }).join('');
+            } catch (e) { $('#agendaBody').innerHTML = `<div class="text-danger">${esc(e.message)}</div>`; }
+        }
+
+        // ---------- Wiring ----------
+        function bind() {
+            $('#accountSelect').onchange = e => { S.account = S.accounts.find(a => a.id === e.target.value); switchAccount(); };
+            $('#btnCompose').onclick = () => openCompose();
+            $('#btnRefresh').onclick = () => { loadFolders().catch(() => {}); loadMessages(true); };
+            $('#btnBack').onclick = () => { S.open = null; showReader(null); renderMessages(); };
+            $('#btnFolders').onclick = () => $('#app').classList.toggle('show-folders');
+            $('#sidebar').addEventListener('click', e => { if (e.target.closest('.folder')) $('#app').classList.remove('show-folders'); });
+            $('#chipUnread').onclick = () => { S.unread = !S.unread; syncChips(); loadMessages(true); };
+            $('#chipAtt').onclick = () => { S.attachments = !S.attachments; syncChips(); loadMessages(true); };
+            $('#viewAttachments').onclick = () => { S.attachments = true; S.unread = false; syncChips(); renderFolders(); loadMessages(true); };
+            $('#viewUnread').onclick = () => { S.unread = true; S.attachments = false; syncChips(); renderFolders(); loadMessages(true); };
+            $('#btnAgenda').onclick = showAgenda;
+            $$('[data-bulk]').forEach(b => b.onclick = () => bulk(b.dataset.bulk));
+
+            let t;
+            $('#searchInput').addEventListener('input', e => { clearTimeout(t); t = setTimeout(() => { S.query = e.target.value.trim(); loadMessages(true); }, 450); });
+
+            $('#aReply').onclick = () => startReply('reply');
+            $('#aReplyAll').onclick = () => startReply('replyAll');
+            $('#aForward').onclick = () => startReply('forward');
+            $('#aDelete').onclick = () => S.open && deleteMessages([S.open.id]);
+            $('#aArchive').onclick = () => { const a = byRole('archive'); if (!a) return toast('No Archive folder found. Use Move instead.', true); if (S.open) moveMessages([S.open.id], a.id); };
+            $('#aUnread').onclick = async () => {
+                if (!S.open) return;
+                try {
+                    await act('unread', [S.open.id]);
+                    const row = S.messages.find(m => m.id === S.open.id); if (row) row.isRead = false;
+                    S.open = null; showReader(null); renderMessages(); loadFolders().catch(() => {});
+                } catch (e) { toast(e.message, true); }
+            };
+
+            // compose
+            $('#composeClose').onclick = () => closeCompose();
+            $('#cDiscard').onclick = () => closeCompose();
+            $('#cSend').onclick = sendCompose;
+            $('#showCc').onclick = e => { e.preventDefault(); $('#rowCc').style.display = ''; };
+            $('#showBcc').onclick = e => { e.preventDefault(); $('#rowBcc').style.display = ''; };
+            $('#cMailto').onclick = e => { $('#cMailto').href = mailtoHref(); };
+            $$('.editor-bar button').forEach(b => b.onmousedown = e => {
+                e.preventDefault();
+                const cmd = b.dataset.cmd;
+                if (cmd === 'createLink') { const u = prompt('Link address (https://...)'); if (u && /^(https?:|mailto:)/i.test(u)) document.execCommand('createLink', false, u); }
+                else document.execCommand(cmd, false, null);
+            });
+            const drop = $('#cDrop');
+            drop.onclick = () => $('#cFiles').click();
+            $('#cFiles').onchange = e => { Array.from(e.target.files).forEach(addFile); e.target.value = ''; renderFiles(); };
+            ['dragenter', 'dragover'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add('hot'); }));
+            ['dragleave', 'drop'].forEach(ev => drop.addEventListener(ev, () => drop.classList.remove('hot')));
+            $('#editor').addEventListener('paste', e => {
+                const files = Array.from((e.clipboardData && e.clipboardData.files) || []);
+                if (files.length) { e.preventDefault(); files.forEach(f => addFile(f.name ? f : new File([f], 'pasted-image.png', { type: f.type }))); renderFiles(); }
+            });
+            document.querySelectorAll('[data-suggest]').forEach(input => {
+                input.addEventListener('input', () => { clearTimeout(suggestTimer); suggestTimer = setTimeout(() => showSuggest(input), 200); });
+                input.addEventListener('blur', () => setTimeout(hideSuggest, 150));
+            });
+
+            // page-wide drag & drop
+            let depth = 0;
+            const hasFiles = e => e.dataTransfer && Array.from(e.dataTransfer.types || []).includes('Files');
+            window.addEventListener('dragenter', e => { if (hasFiles(e) && !compose) { depth++; $('#dropOverlay').classList.add('show'); } });
+            window.addEventListener('dragleave', () => { if (depth > 0 && --depth === 0) $('#dropOverlay').classList.remove('show'); });
+            window.addEventListener('dragover', e => { if (hasFiles(e)) e.preventDefault(); });
+            window.addEventListener('drop', e => {
+                if (!hasFiles(e)) return;
+                e.preventDefault(); depth = 0; $('#dropOverlay').classList.remove('show');
+                const files = Array.from(e.dataTransfer.files);
+                if (compose) { if (!$('#cDrop').contains(e.target)) { files.forEach(addFile); renderFiles(); } }
+                else openCompose({ files });
+            });
+
+            document.addEventListener('keydown', e => {
+                const typing = /^(input|textarea|select)$/i.test(e.target.tagName) || e.target.isContentEditable;
+                if (typing || e.ctrlKey || e.metaKey || e.altKey || compose) { return; }
+                const k = e.key;
+                if (k === '/') { e.preventDefault(); $('#searchInput').focus(); }
+                else if (k === 'c') { e.preventDefault(); openCompose(); }
+                else if (k === 'r' && S.open && S.open.subject) startReply('reply');
+                else if (k === 'Delete' && S.open) deleteMessages([S.open.id]);
+                else if (k === 'j' || k === 'k') {
+                    const i = S.messages.findIndex(m => S.open && m.id === S.open.id);
+                    const n = S.messages[k === 'j' ? i + 1 : Math.max(i - 1, 0)];
+                    if (n) openMessage(n.id);
+                }
+            });
+            window.addEventListener('beforeunload', e => { if (compose && composeIsDirty()) { e.preventDefault(); e.returnValue = ''; } });
+        }
+
+        init();
+    })();
+    </script>
+</body>
+</html>

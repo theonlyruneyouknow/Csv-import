@@ -38,7 +38,7 @@ const greatestjoyRoutes = require('./routes/greatestjoy');
 const greatestjoyOAuthRoutes = require('./routes/greatestjoy-oauth');
 const familycirclesRoutes = require('./routes/familycircles');
 const announcementRoutes = require('./routes/announcements');
-const emailClientRoutes = require('./email-client/enhancedEmailRoutes');
+const mailRoutes = require('./routes/mail');
 const reportConfigRoutes = require('./routes/reportConfigs'); // NEW: Saved report configurations
 const musicboxRoutes = require('./routes/musicbox'); // NEW: Music and video library
 
@@ -1354,7 +1354,8 @@ app.get('/test-vendor-mapping', async (req, res) => {
     }
 });
 
-app.use('/email-client', ensureAuthenticated, ensureApproved, emailClientRoutes);
+app.use('/mail', ensureAuthenticated, ensureApproved, mailRoutes);
+app.get(['/email-client', '/email-client/*splat'], (req, res) => res.redirect(301, '/mail'));
 app.use('/household', ensureAuthenticated, ensureApproved, householdRoutes);
 app.use('/food', ensureAuthenticated, ensureApproved, foodRoutes);
 app.use('/story', ensureAuthenticated, ensureApproved, storyRoutes);

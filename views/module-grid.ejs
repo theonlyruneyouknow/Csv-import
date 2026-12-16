@@ -358,6 +358,7 @@
                             <li><a class="dropdown-item" href="/hymns"><span style="margin-right:6px;">🎵</span> Hymns</a></li>
                             <li><a class="dropdown-item" href="/grocery"><span style="margin-right:6px;">🛒</span> Grocery</a></li>
                             <li><a class="dropdown-item" href="/greatestjoy"><span style="margin-right:6px;">📸</span> GreatestJoy</a></li>
+                            <li><a class="dropdown-item" href="/mail"><span style="margin-right:6px;">📧</span> Mail</a></li>
                         </ul>
                     </div>
                 <% } else { %>
@@ -479,6 +480,12 @@
                 title: 'Grocery',
                 desc: 'Shopping lists'
             },
+            'mail': {
+                url: '/mail',
+                icon: 'fas fa-envelope',
+                title: 'Mail',
+                desc: 'Outlook & IMAP email client'
+            },
             'photos': {
                 url: '/greatestjoy',
                 icon: 'fas fa-images',
@@ -488,11 +495,12 @@
         };
 
         // Default module order
-        const defaultModuleOrder = ['po', 'vendors', 'seeds', 'wildwest', 'food', 'household', 'story', 'medicine', 'bulletin', 'hymns', 'grocery', 'photos'];
+        const defaultModuleOrder = ['po', 'vendors', 'seeds', 'wildwest', 'food', 'household', 'story', 'medicine', 'bulletin', 'hymns', 'grocery', 'photos', 'mail'];
         
         // Get user's module preferences or use default
         const userPrefsRaw = <%- user && user.modulePreferences ? JSON.stringify(user.modulePreferences) : 'null' %>;
         let moduleOrder = Array.isArray(userPrefsRaw) && userPrefsRaw.length > 0 ? userPrefsRaw : [...defaultModuleOrder];
+        if (!moduleOrder.includes('mail')) moduleOrder.push('mail');
         let originalOrder = [...moduleOrder];
         let isCustomizing = false;
         let draggedElement = null;
