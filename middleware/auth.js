@@ -59,6 +59,11 @@ const ensureAuthenticated = (req, res, next) => {
 
 // Middleware to ensure user is not authenticated (for login/register pages)
 const ensureNotAuthenticated = (req, res, next) => {
+    // If dev bypass is enabled, apply it here too
+    if (applyDevBypass(req)) {
+        return res.redirect('/');
+    }
+
     if (!req.isAuthenticated()) {
         return next();
     }

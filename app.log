@@ -1,0 +1,7 @@
+
+> csv-import@1.0.0 start
+> node app.js
+
+npm ERR! Cannot read properties of undefined (reading 'stdin')
+
+npm ERR! A complete log of this run can be found in: C:\Users\runet\npm-cache\_logs\2026-12-17T03_16_52_502Z-debug-0.log
